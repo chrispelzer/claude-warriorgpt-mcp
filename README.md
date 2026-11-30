@@ -168,7 +168,21 @@ An MCP tool call blocks until it returns, and a checked task can run for several
 
 The status and result tools take `wait_s` (at most 30): the call waits that long for the job to finish, and answers as soon as it does. The tool descriptions ask the model to poll about every 30 s (15 s in the first minute, 60 s after five minutes) and to do other work in between.
 
-Jobs live in the server process. At most three run at once (`WARRIORGPT_MAX_JOBS`) and the rest queue, up to 20. A job whose `files` or `output_file` overlap those of a running job, or of a job queued before it, waits until that job finishes: a job that misses restores its files from its own snapshot, which would wipe the other job's edits. Finished jobs are kept for an hour. When the client disconnects, running jobs are cancelled and their files restored, since nobody is left to read the results; a plain `ask_warriorgpt` call still in flight finishes as before. On SIGTERM or SIGINT the server cancels every run, jobs and plain calls alike, waits for their files to be restored (at most 10 s), and then exits.
+Jobs live in the server process. At most three run at once (`WARRIORGPT_MAX_JOBS`) and the rest queue, up to 20. A job whose `files` or `output_file` overlap those of a running job, or of a job queued before it, waits until that job finishes: a job that misses restores its files from its own snapshot, which would wipe the other job's edits. Finished jobs are kept for an hour. When the client disconnects, running jobs are cancelled and their files restored, since nobody is left to read the results; a plain `ask_warriorgpt` call still in flight finishes as before. On SIGTERM or SIGINT the server cancels every run, jobs and plain calls alike, waits for their files to be restored (at most 10 s), and then exits. Each job also leaves a small state file on disk for dashboards (see [Job state files](#job-state-files)).
+
+#### Job state files
+
+Jobs live in the server process, so a dashboard or another tool cannot ask it what runs. Each job therefore also has a state file, `jobs/<job_id>.json` in the state directory (`%LOCALAPPDATA%\warriorgpt-mcp` on Windows, `~/.local/share/warriorgpt-mcp` elsewhere). It is written when the job is queued, starts, names its OpenCode worker and finishes, always whole (written to a temporary name, then renamed), and removed when the server forgets the job an hour after it finished. A server that died leaves its files behind; the next server to start removes the ones older than a day.
+
+```json
+{ "v": 1, "id": "oc-5d504358", "kind": "opencode", "name": "fix-login", "dir": "/home/me/app", "mode": "write",
+  "model": null, "state": "running", "created": "2026-11-29T21:14:16.000Z", "started": "2026-11-29T21:14:16.010Z",
+  "finished": null, "updated": "2026-11-29T21:14:17.500Z", "server_pid": 41056, "host": "my-pc", "session": "<claude code session id>",
+  "worker": { "name": "fix-login", "model": "warriorgpt/local.qwen3.8-27b", "mode": "write", "run_dir": "<state dir>/runs/app/fix-login" },
+  "exit": null, "ok": null, "error": null }
+```
+
+`kind` is `ask` (`start_warriorgpt_job`) or `opencode`; `state` is the job state the status tool reports; `model` is the one the call named (null: the default); `worker` is the OpenCode worker once it has started (an ask job gets one when it falls back); `exit` and `ok` come from the result. A file never holds the prompt, the brief, file contents or the log. A reader should treat a job whose `server_pid` is gone on `host` as ended. Set `WARRIORGPT_JOBS_DIR` to another folder, or to `off` for none.
 
 A `tools/call` that carries `_meta.progressToken` gets `notifications/progress` messages while `ask_warriorgpt` runs, one for each reply, tool-loop step or retry, with a short message like `1 one-shot reply, fix step 4 of 30`. Clients that reset their tool timeout on progress can then wait out a checked call. Unknown tool names, both MCP tools and the tool loop's tools, are answered with the list of real ones.
 
@@ -229,6 +243,7 @@ Models:
 | `WARRIORGPT_MAX_CONCURRENCY` | WarriorGPT requests in flight at once, shared by every job and every `warriorgpt-mcp` and `warriorgpt-ask` on the machine. Default 6; 0 turns the limit off. The `--max-concurrency` flag overrides it. |
 | `WARRIORGPT_MAX_JOBS` | Jobs the MCP server runs at once; the rest queue. Default 3. |
 | `WARRIORGPT_MAX_OPENCODE_JOBS` | OpenCode jobs the MCP server runs at once; the rest queue. Default 2. |
+| `WARRIORGPT_JOBS_DIR` | Where the MCP server writes its job state files (see [Job state files](#job-state-files)). Default `jobs` in the state directory; `off` writes none. |
 | `WARRIORGPT_MAX_RETRIES` | Times a request is sent again after a 429, a dropped connection or a cut stream. Default 5; 0 turns retries off. |
 | `WARRIORGPT_RETRY_BASE_MS` | First retry backoff in ms, doubled on each retry up to 30 s. Default 1000. |
 | `WARRIORGPT_HEADER_TIMEOUT_MS` | How long to wait for response headers before the try counts as timed out and is retried. Default 90000. |

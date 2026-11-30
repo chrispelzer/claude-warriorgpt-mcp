@@ -4,10 +4,10 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { DEFAULT_MODEL } from './common.mjs';
+import { DEFAULT_MODEL, STATE_DIR } from './common.mjs';
 import { MODELS, runAsk, UsageError, defaultCwd } from './ask.mjs';
 import { createJobs, track } from './jobs.mjs';
 import { runOpenCode, taskName, fallbackBrief } from './opencode-jobs.mjs';
@@ -235,8 +235,14 @@ const ocEnvMax = () => {
     const n = Number(process.env.WARRIORGPT_MAX_OPENCODE_JOBS);
     return Number.isInteger(n) && n >= 1 ? n : 2;
 };
-const jobs = createJobs({ run: (args, ctx) => runAskJob(args, ctx) });
-const ocJobs = createJobs({ run: (args, ctx) => runOpenCode(args, ctx), maxRunning: ocEnvMax(), prefix: 'oc' });
+// One state file per job, for dashboards outside this process (README, "Job state files"). WARRIORGPT_JOBS_DIR=off turns them off.
+const jobsDir = (() => {
+    const d = process.env.WARRIORGPT_JOBS_DIR;
+    if (d === 'off') return null;
+    return d ? resolve(d) : join(STATE_DIR, 'jobs');
+})();
+const jobs = createJobs({ run: (args, ctx) => runAskJob(args, ctx), kind: 'ask', stateDir: jobsDir });
+const ocJobs = createJobs({ run: (args, ctx) => runOpenCode(args, ctx), maxRunning: ocEnvMax(), prefix: 'oc', kind: 'opencode', stateDir: jobsDir });
 // Ask jobs and OpenCode jobs share the polling tools; the registry that owns a job does its wait, cancel and time.
 const owner = (job) => (job.id.startsWith('oc-') ? ocJobs : jobs);
 const FINISHED = new Set(['done', 'failed', 'cancelled']);
