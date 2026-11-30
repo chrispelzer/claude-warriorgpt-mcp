@@ -3,11 +3,11 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync, readdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createJobs, track } from '../jobs.mjs';
+import { createJobs, track, workerOf, STATE_SWEEP_MS } from '../jobs.mjs';
 import { CancelledError } from '../ask.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -331,4 +331,96 @@ test('server: an unknown tool lists the real ones', async () => {
     const res = await s.tool('ask_warriorgpt_job', {});
     assert.match(res.rpcError.message, /Unknown tool ask_warriorgpt_job; the tools are ask_warriorgpt, start_warriorgpt_job, get_warriorgpt_job_status, get_warriorgpt_job_result, cancel_warriorgpt_job, start_opencode_job/);
     await s.close();
+});
+
+// Job state files: what a dashboard outside the server process reads.
+const readState = (d, id) => JSON.parse(readFileSync(join(d, `${id}.json`), 'utf8'));
+
+test('jobs: a state file follows the job from queued to done, names its worker, and never holds the prompt', async () => {
+    const { run, open } = fakeRun();
+    const stateDir = join(dir, 'jobs');
+    let t = 1_000_000;
+    const jobs = createJobs({ run, maxRunning: 1, now: () => t, prefix: 'oc', kind: 'opencode', stateDir });
+    const a = jobs.start({ prompt: 'secret prompt a', name: 'task-a', dir: dir, mode: 'write' });
+    const b = jobs.start({ prompt: 'secret prompt b', name: 'task-b', dir: dir });
+    assert.equal(readState(stateDir, b.id).state, 'queued');
+    await pause(0);
+    let s = readState(stateDir, a.id);
+    assert.deepEqual([s.v, s.id, s.kind, s.name, s.dir, s.mode, s.state, s.server_pid, s.worker], [1, a.id, 'opencode', 'task-a', dir, 'write', 'running', process.pid, null]);
+    assert.equal(s.started, new Date(1_000_000).toISOString());
+    // The worker's first line names it, as warriorgpt-delegate prints it.
+    const line = `warriorgpt-delegate: task-a -> warriorgpt/local.qwen3.8-27b (write) in ${dir}, timeout 30 min; run folder ${join(dir, 'runs', 'task-a')}`;
+    assert.deepEqual(workerOf(line), { name: 'task-a', model: 'warriorgpt/local.qwen3.8-27b', mode: 'write', run_dir: join(dir, 'runs', 'task-a') });
+    assert.equal(workerOf('warriorgpt-delegate: attempt 1 hit a lock; relaunching'), null);
+    t = 1_005_000;
+    open();
+    await jobs.wait(a, 1000);
+    s = readState(stateDir, a.id);
+    assert.equal(s.state, 'done');
+    assert.equal(s.ok, true);
+    assert.equal(s.finished, new Date(1_005_000).toISOString());
+    const raw = readFileSync(join(stateDir, `${a.id}.json`), 'utf8');
+    assert.doesNotMatch(raw, /secret prompt/);
+    await pause(0);
+    assert.equal(readState(stateDir, b.id).state, 'running');
+    jobs.cancel(b);
+    await jobs.wait(b, 1000);
+    assert.equal(readState(stateDir, b.id).state, 'cancelled');
+});
+
+test('jobs: the worker line in the log lands in the state file; a pruned job drops its file', async () => {
+    const stateDir = join(dir, 'jobs');
+    let t = 1_000_000;
+    const runDir = join(dir, 'runs', 'fb-abc123');
+    const jobs = createJobs({ keepMs: 500, now: () => t, stateDir, run: async (args, { onLog }) => {
+        onLog(`=== OpenCode fallback: fb-abc123 takes over in ${dir}`);
+        onLog(`warriorgpt-delegate: fb-abc123 -> warriorgpt/local.qwen3.8-27b (write) in ${dir}, timeout 30 min; run folder ${runDir}`);
+        return { ok: false, exit: 9, text: 'no change' };
+    } });
+    const job = jobs.start({ prompt: 'p', files: [join(dir, 'x', 'a.txt')] });
+    await jobs.wait(job, 1000);
+    const s = readState(stateDir, job.id);
+    assert.deepEqual([s.kind, s.name, s.dir, s.mode, s.state, s.exit, s.ok], ['ask', null, join(dir, 'x'), null, 'done', 9, false]);
+    assert.deepEqual(s.worker, { name: 'fb-abc123', model: 'warriorgpt/local.qwen3.8-27b', mode: 'write', run_dir: runDir });
+    t += 1000;
+    assert.equal(jobs.get(job.id), null);
+    assert.equal(existsSync(join(stateDir, `${job.id}.json`)), false);
+});
+
+test('jobs: no stateDir writes nothing; a new registry sweeps its own day-old files only', () => {
+    const stateDir = join(dir, 'jobs');
+    mkdirSync(stateDir, { recursive: true });
+    const old = (n) => {
+        writeFileSync(join(stateDir, n), '{}');
+        const then = new Date(Date.now() - STATE_SWEEP_MS - 60_000);
+        utimesSync(join(stateDir, n), then, then);
+    };
+    old('oc-00000001.json');
+    old('wgpt-00000002.json');
+    writeFileSync(join(stateDir, 'oc-00000003.json'), '{}');
+    createJobs({ run: async () => ({}), prefix: 'oc', stateDir });
+    assert.deepEqual(readdirSync(stateDir).sort(), ['oc-00000003.json', 'wgpt-00000002.json']);
+    const quiet = createJobs({ run: async () => ({}) });
+    quiet.start({ prompt: 'p' });
+    assert.deepEqual(readdirSync(stateDir).sort(), ['oc-00000003.json', 'wgpt-00000002.json']);
+});
+
+test('server: a job leaves its state file in WARRIORGPT_JOBS_DIR; off writes none', async () => {
+    const { args } = setup((one) => [block(one, edit('start', 'good'))]);
+    const jobsDir = join(dir, 'state-jobs');
+    const s = server({ WARRIORGPT_JOBS_DIR: jobsDir });
+    const started = await s.tool('start_warriorgpt_job', args);
+    const jobId = started.structuredContent.job_id;
+    await s.tool('get_warriorgpt_job_status', { job_id: jobId, wait_s: 10 });
+    const st = readState(jobsDir, jobId);
+    assert.deepEqual([st.kind, st.state, st.dir, st.server_pid > 0, st.session], ['ask', 'done', dir, true, 'test']);
+    assert.equal((await s.close()).code, 0);
+
+    const off = server({ WARRIORGPT_JOBS_DIR: 'off' });
+    writeFileSync(join(dir, 'one.txt'), 'start\n');
+    const again = await off.tool('start_warriorgpt_job', args);
+    await off.tool('get_warriorgpt_job_status', { job_id: again.structuredContent.job_id, wait_s: 10 });
+    assert.equal(existsSync(join(dir, 'home', 'warriorgpt-mcp', 'jobs')), false);
+    assert.equal(existsSync(join(dir, 'home', '.local', 'share', 'warriorgpt-mcp', 'jobs')), false);
+    assert.equal((await off.close()).code, 0);
 });

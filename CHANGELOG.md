@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Job state files: the MCP server writes one small JSON file per job to `jobs/<job_id>.json` in the state directory (kind, name, dir, model, state, times, the server pid, the OpenCode worker and run folder, exit), so a dashboard outside the server process can see which jobs run. They never hold the prompt, brief, file contents or log. `WARRIORGPT_JOBS_DIR` moves them; `off` turns them off.
+
 ## 1.1.0 (2026-11-24)
 
 The first tagged release. Install it with `npm install -g github:chrispelzer/claude-warriorgpt-mcp#v1.1.0`.
