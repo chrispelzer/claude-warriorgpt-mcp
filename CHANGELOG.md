@@ -4,6 +4,7 @@
 
 ### Added
 
+- A delete guard for OpenCode workers. Every `warriorgpt-delegate` worker loads a packaged OpenCode plugin that refuses a recursive delete (`rm -r`, `find -delete`, `find -exec rm`, `rd /s`, `Remove-Item -Recurse`, `rimraf`, `git clean`, `rmtree` and `rmSync` in inline code) whose target is outside its worktree or run folder, is a drive or named like one (`C:`, `/c`, `/`, `C:*`), cannot be resolved, or would walk into a drive-named folder; and, on Windows, a `docker run -v` or `--mount` without `MSYS_NO_PATHCONV=1` or with a backslash host path. Refusals name the rule and the allowed form, and are logged to `guard.jsonl` in the state directory. The worker rules gained a paragraph saying the same. This follows a worker that turned a stray folder named `C:` back into the real drive with `find 'C:' ... -exec rm -rf {} +` and deleted most of `AppData\Local`.
 - Job state files: the MCP server writes one small JSON file per job to `jobs/<job_id>.json` in the state directory (kind, name, dir, model, state, times, the server pid, the OpenCode worker and run folder, exit), so a dashboard outside the server process can see which jobs run. They never hold the prompt, brief, file contents or log. `WARRIORGPT_JOBS_DIR` moves them; `off` turns them off.
 
 ## 1.1.0 (2026-11-24)

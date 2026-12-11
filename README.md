@@ -196,7 +196,7 @@ A rule for your `CLAUDE.md`: "For a WarriorGPT code change, use `start_opencode_
 
 ### OpenCode jobs
 
-`start_opencode_job` runs `warriorgpt-delegate` (see [Compared with OpenCode](#compared-with-opencode)) in the server process: an OpenCode agent on a WarriorGPT model that reads the repo, edits files, runs commands and commits its work. It needs OpenCode installed (steps 1 and 2 of [docs/opencode-subagent.md](docs/opencode-subagent.md)); no OpenCode provider setup is needed, and none of yours is used. The worker is sealed: its OpenCode config names only the WarriorGPT provider and leaves out your own config, plugins and logins, so it cannot spend an OpenCode Go or other subscription.
+`start_opencode_job` runs `warriorgpt-delegate` (see [Compared with OpenCode](#compared-with-opencode)) in the server process: an OpenCode agent on a WarriorGPT model that reads the repo, edits files, runs commands and commits its work. It needs OpenCode installed (steps 1 and 2 of [docs/opencode-subagent.md](docs/opencode-subagent.md)); no OpenCode provider setup is needed, and none of yours is used. The worker is sealed: its OpenCode config names only the WarriorGPT provider and leaves out your own config, plugins and logins, so it cannot spend an OpenCode Go or other subscription. Its one plugin is the package's [delete guard](#the-delete-guard).
 
 | Argument | Meaning |
 |---|---|
@@ -209,6 +209,20 @@ A rule for your `CLAUDE.md`: "For a WarriorGPT code change, use `start_opencode_
 | `include_uncommitted` | Default true: the worktree starts from a snapshot commit of your uncommitted and untracked (not ignored) work, built in a temporary index, so your own index, HEAD and files are never touched. The result then says to bring over only the worker's commits with `git cherry-pick <snapshot>..dl/<name>`. |
 
 Poll it with the same job tools, about every 60 s; a task usually takes 1 to 10 minutes. `exit` in the result is the delegate's exit code: 0 done (review the diff it names, then merge yourself; the worker never merges or pushes), 4 the worker asked questions (`needs_input: true`, not an error: answer with `reply`), 9 no change made, 8 timed out, 3 WarriorGPT unreachable, 1 or 10 failed or partial. At most two OpenCode jobs run at once (`WARRIORGPT_MAX_OPENCODE_JOBS`), since each holds a worktree.
+
+#### The delete guard
+
+Every worker runs with a small OpenCode plugin, [`delegate/opencode/plugins/delete-guard.js`](delegate/opencode/plugins/delete-guard.js), that reads each shell command before it runs ([`delete-guard.mjs`](delete-guard.mjs) holds the rules). It refuses:
+
+- a recursive delete whose target is outside the worker's worktree (or its run folder), or is the worktree root itself: `rm -r`/`-rf`/`--recursive`, `find ... -delete` and `find ... -exec rm`, `rd /s` and `rmdir /s`, `Remove-Item -Recurse` and its aliases, `rimraf`, `git clean` run outside the worktree, and `shutil.rmtree`, `fs.rmSync(..., { recursive: true })` or `rimraf` in `node -e` and `python -c` code. It follows `cd`, `bash -c`, `powershell -Command`, `cmd /c` and `$(...)`.
+- any of those whose target is a drive or is named like one (`C:`, `C:\`, `/c`, `/`, `C:*`, a name holding U+F03A, the character Git Bash stores for `:`), or that would walk into a folder named like one;
+- any of those whose target cannot be known (a variable, command substitution, `xargs` input, pipeline input to `Remove-Item`), so the worker writes the literal path instead;
+- a link inside the worktree whose real path is outside it;
+- on Windows, a `docker run` or `docker create` with `-v` or `--mount` that does not set `MSYS_NO_PATHCONV=1` in the same command, or whose host path has a backslash. Git Bash rewrites those paths, and a backslash path can leave a folder named `C:` in the worktree.
+
+`rm -rf node_modules`, `rm -rf ./build`, `rm -rf "$PWD/tmp"` and `MSYS_NO_PATHCONV=1 docker run -v "C:/path/to/worktree:/work" ...` run as before (the worker agent's own permissions still deny the plain `rm -rf <path>` spelling, as they always did). A refusal is a tool error that names the rule and the allowed form, so the worker can retry correctly, and it is logged as one JSON line (time, job, command, rule, target) in `guard.jsonl` in the state directory. The worker rules say the same in one paragraph, and tell the worker to stop with `NEEDS_INPUT` rather than delete a drive-named folder.
+
+The guard is a parser, not a sandbox: it does not see a script the worker writes to a file and then runs, or deletes in languages other than shell, PowerShell, cmd, Node and Python inline code.
 
 When a `start_warriorgpt_job` with a check never passes, every file is restored and, unless `opencode_fallback` is false, the same job starts an OpenCode worker on branch `dl/fb-<id>` in the repository that holds the files, with a brief made from the prompt, the files, the check and the last failure. The job stays running until the worker finishes. Its result carries `fallback: "opencode"`, the ask's `attempts`, and the worker's result under `opencode`; the text has both. A folder outside git skips the fallback and says so.
 
