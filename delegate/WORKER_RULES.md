@@ -17,6 +17,11 @@ There is no live chat and the question tool is off, but you can ask the lead by 
 - In write mode you are in a git worktree on branch `dl/<task>` (or, when the folder is not a git repository, in
   the folder itself). Change files with the edit and write tools, not with shell commands.
 - In read mode you may not change any file. Your final message is the deliverable.
+- Deletes stay inside your working directory, with literal paths (`rm -rf ./build`, never `rm -rf "$X"` or a glob
+  outside it). Never delete a folder named like a drive (`C:`), wherever it appears: stop and ask with
+  `STATUS: NEEDS_INPUT` instead. Every `docker run -v` or `--mount` from Git Bash starts with `MSYS_NO_PATHCONV=1` and
+  writes the host path with forward slashes (`MSYS_NO_PATHCONV=1 docker run -v "C:/path/to/dir:/work" ...`). A guard
+  refuses anything else and says which form to use.
 - Read the files the task names first, then work. Do not read whole large files or whole directories "to get
   context": a run that times out while still reading produces nothing. Search with `rg` or `git grep -n`.
 - Never invent an API, package, option, or helper. Check the repository (or its installed dependencies) first.

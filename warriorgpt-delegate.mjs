@@ -201,7 +201,7 @@ if (opts.resume) {
 const briefPath = join(runDir, `brief_${stamp}.md`);
 writeFileSync(briefPath, `${header}\n${readFileSync(opts.brief, 'utf8')}`);
 
-// --- isolated OpenCode config: WarriorGPT only, no plugins or MCP servers, only our instructions --------------
+// --- isolated OpenCode config: WarriorGPT only, no MCP servers, only our instructions and our delete guard -----
 const cfgHome = join(STATE_DIR, 'opencode-config', `${slug}-${name}`);
 mkdirSync(join(cfgHome, 'opencode'), { recursive: true });
 // The worker's own data, state and cache folders, shared across runs so --resume finds the session in the same
@@ -245,6 +245,13 @@ const env = {
     OPENCODE_DISABLE_CLAUDE_CODE: '1',
     OPENCODE_DISABLE_AUTOUPDATE: '1',
     OPENCODE_DISABLE_MODELS_FETCH: '1',
+    // The delete guard plugin (delegate/opencode/plugins/delete-guard.js) lets recursive deletes touch only these
+    // folders, and logs each refusal.
+    WARRIORGPT_GUARD_ROOT: worktree || gitTop || dir,
+    WARRIORGPT_GUARD_RUN_DIR: runDir,
+    WARRIORGPT_GUARD_CWD: workDir,
+    WARRIORGPT_GUARD_JOB: name,
+    WARRIORGPT_GUARD_LOG: join(STATE_DIR, 'guard.jsonl'),
     ...(key && { WARRIORGPT_API_KEY: key }),
 };
 // Only WarriorGPT may reach a model: drop every other provider's credentials from the worker's environment.
