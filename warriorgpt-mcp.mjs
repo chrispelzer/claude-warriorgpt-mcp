@@ -11,6 +11,7 @@ import { DEFAULT_MODEL, STATE_DIR } from './common.mjs';
 import { MODELS, runAsk, UsageError, defaultCwd } from './ask.mjs';
 import { createJobs, track } from './jobs.mjs';
 import { runOpenCode, taskName, fallbackBrief } from './opencode-jobs.mjs';
+import { resolveAsks, asksLine, asksFields } from './asks.mjs';
 import { setMaxConcurrency } from './limit.mjs';
 
 // The version clients see in initialize, kept in one place: package.json.
@@ -98,6 +99,7 @@ const TOOL = {
 const MAX_WAIT_S = 30;
 const jobId = { type: 'string', description: 'The job_id that start_warriorgpt_job or start_opencode_job returned.' };
 const waitS = { type: 'integer', description: `Wait up to this many seconds for the job to finish before answering (default 0, max ${MAX_WAIT_S}). Answers as soon as it finishes.` };
+const NO_ASK = { type: 'string', description: 'Why this job answers no ask. The brief must carry an "Asks: ask-YYYYMMDD-HHMM-NNNN[, ...]" or "Asks: none (why)" line in its first 40 lines (or the first instruction file that has one does); without one the job is refused unless this says why. The job result records asks, asks_state, asks_why and no_ask.' };
 const JOB_TOOLS = [
     {
         name: 'start_warriorgpt_job',
@@ -115,6 +117,7 @@ const JOB_TOOLS = [
             ...TOOL.inputSchema,
             properties: {
                 ...TOOL.inputSchema.properties,
+                no_ask: NO_ASK,
                 opencode_fallback: { type: 'boolean', description: 'When the check never passes, hand the task to an OpenCode worker on WarriorGPT in a worktree of the repository (default true; needs a git repository). The result then carries fallback: opencode and the worker\'s branch.' },
             },
         },
@@ -172,6 +175,7 @@ const JOB_TOOLS = [
                 timeout_min: { type: 'number', description: 'Minutes before the worker is stopped (default 30, max 240).' },
                 instructions: { type: 'array', items: { type: 'string' }, description: 'Absolute paths of extra instruction files the worker reads first.' },
                 include_uncommitted: { type: 'boolean', description: 'The worktree starts from a snapshot of your uncommitted and untracked work (default true).' },
+                no_ask: NO_ASK,
             },
             required: ['dir'],
         },
@@ -180,6 +184,10 @@ const JOB_TOOLS = [
 
 // ask_warriorgpt's reply for a finished run, or for the error it threw; job results use the same shape.
 function toolResult(res) {
+    const r = baseResult(res);
+    return res.asks ? { ...r, structuredContent: { ...r.structuredContent, ...res.asks } } : r;
+}
+function baseResult(res) {
     const content = [{ type: 'text', text: res.text }];
     if (res.kind === 'opencode') {
         const oc = { ok: res.ok, kind: 'opencode', exit: res.exit, status: res.status, name: res.name, branch: res.branch,
@@ -216,7 +224,7 @@ function gitTop(cwd) {
 // A checked job whose check never passes hands the task to an OpenCode worker by itself; everything else answers
 // exactly as ask_warriorgpt would have.
 async function runAskJob(args, ctx) {
-    const res = await runAsk(args, ctx);
+    const res = { ...(await runAsk(args, ctx)), asks: args._asks };
     const files = Array.isArray(args.files) ? args.files.map((f) => resolve(f)) : [];
     if (res.ok || res.fallback !== 'opencode' || args.opencode_fallback === false || !args.check || !files.length) return res;
     const cwd = args.cwd ? resolve(args.cwd) : defaultCwd(files).dir;
@@ -225,9 +233,9 @@ async function runAskJob(args, ctx) {
     const name = taskName('fb');
     ctx.onLog?.(`=== OpenCode fallback: ${name} takes over in ${root}`);
     const oc = await runOpenCode({ brief: fallbackBrief({ prompt: args.prompt, files, check: args.check, cwd, root,
-        failure: res.text }), dir: root, mode: 'write', name, ...(args.model ? { model: args.model } : {}) }, ctx);
+        failure: res.text, asks: asksLine(args._asks) }), dir: root, mode: 'write', name, ...(args.model ? { model: args.model } : {}) }, ctx);
     return { ...oc, fallback: 'opencode', ask: { attempts: res.attempts, ...(res.steps ? { steps: res.steps } : {}) },
-        text: `${res.text}\n\n--- OpenCode fallback ---\n${oc.text}` };
+        text: `${res.text}\n\n--- OpenCode fallback ---\n${oc.text}`, asks: args._asks };
 }
 
 // How many OpenCode workers run at once; each holds a worktree, so the default is small.
@@ -242,7 +250,7 @@ const jobsDir = (() => {
     return d ? resolve(d) : join(STATE_DIR, 'jobs');
 })();
 const jobs = createJobs({ run: (args, ctx) => runAskJob(args, ctx), kind: 'ask', stateDir: jobsDir });
-const ocJobs = createJobs({ run: (args, ctx) => runOpenCode(args, ctx), maxRunning: ocEnvMax(), prefix: 'oc', kind: 'opencode', stateDir: jobsDir });
+const ocJobs = createJobs({ run: async (args, ctx) => ({ ...(await runOpenCode(args, ctx)), asks: args._asks }), maxRunning: ocEnvMax(), prefix: 'oc', kind: 'opencode', stateDir: jobsDir });
 // Ask jobs and OpenCode jobs share the polling tools; the registry that owns a job does its wait, cancel and time.
 const owner = (job) => (job.id.startsWith('oc-') ? ocJobs : jobs);
 const FINISHED = new Set(['done', 'failed', 'cancelled']);
@@ -288,9 +296,25 @@ function statusOf(job, logLines = 15) {
         ...(poll ? { next_poll_s: poll } : {}), log_tail: tail } };
 }
 
+// The args a job runs with: the Asks header read from the brief (see asks.mjs) and kept as _asks, always set here and
+// never taken from the caller. A brief with none gets the no_ask reason as its header, so the worker's copy links too.
+function withAsks(args, { brief, instructions }) {
+    const a = { ...(args || {}) };
+    const r = resolveAsks({ brief: typeof brief === 'string' ? brief : '', instructions: Array.isArray(instructions) ? instructions : [], noAsk: a.no_ask });
+    if (r.header && typeof a.brief === 'string') a.brief = `${r.header}\n\n${a.brief}`;
+    a._asks = asksFields(r);
+    return a;
+}
+
 async function callJobTool(name, args) {
     if (name === 'start_warriorgpt_job') {
-        const job = jobs.start(args || {});
+        let a;
+        try {
+            a = withAsks(args, { brief: args?.prompt });
+        } catch (err) {
+            return errorResult(err);
+        }
+        const job = jobs.start(a);
         // Bad arguments fail before the run does any work: report them now rather than on the first poll.
         await new Promise((done) => setImmediate(done));
         if (job.state === 'failed' && job.error instanceof UsageError) return errorResult(job.error);
@@ -300,7 +324,13 @@ async function callJobTool(name, args) {
             'or cancelled, call get_warriorgpt_job_result.' }], structuredContent: { job_id: job.id, state: job.state } };
     }
     if (name === 'start_opencode_job') {
-        const a = { ...(args || {}) };
+        let a;
+        try {
+            // A reply continues a task whose brief was read when it started.
+            a = args?.reply ? { ...args, _asks: undefined } : withAsks(args, { brief: args?.brief, instructions: args?.instructions });
+        } catch (err) {
+            return errorResult(err);
+        }
         if (!a.name && !a.reply) a.name = taskName('oc');
         const job = ocJobs.start(a);
         // Bad arguments fail before the worker starts: report them now rather than on the first poll.

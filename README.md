@@ -206,9 +206,16 @@ A rule for your `CLAUDE.md`: "For a WarriorGPT code change, use `start_opencode_
 | `name` | Task name (lower-case letters, digits, dashes); made up when left out. A reply needs it. |
 | `reply` | With `name` and `dir`, answers the worker's questions and continues the same session. |
 | `model`, `timeout_min`, `instructions` | WarriorGPT model id (default `local.qwen3.8-27b`); minutes before the worker is stopped (default 30, max 240); absolute paths of extra instruction files. |
+| `no_ask` | Why this job answers no ask. See [The Asks header](#the-asks-header). |
 | `include_uncommitted` | Default true: the worktree starts from a snapshot commit of your uncommitted and untracked (not ignored) work, built in a temporary index, so your own index, HEAD and files are never touched. The result then says to bring over only the worker's commits with `git cherry-pick <snapshot>..dl/<name>`. |
 
 Poll it with the same job tools, about every 60 s; a task usually takes 1 to 10 minutes. `exit` in the result is the delegate's exit code: 0 done (review the diff it names, then merge yourself; the worker never merges or pushes), 4 the worker asked questions (`needs_input: true`, not an error: answer with `reply`), 9 no change made, 8 timed out, 3 WarriorGPT unreachable, 1 or 10 failed or partial. At most two OpenCode jobs run at once (`WARRIORGPT_MAX_OPENCODE_JOBS`), since each holds a worktree.
+
+#### The Asks header
+
+A brief names the ask it answers on one line in its first 40 lines: `Asks: ask-20261211-2350-abc123, ask-20261211-2351-def456`, or `Asks: none (why)` when it answers none. `start_opencode_job` reads the `brief` text and, when that has no such line, each file in `instructions` in order; `start_warriorgpt_job` reads the `prompt`. The rules are the ones Ask-Checked and the SWITCHBOARD desk use: the first line that starts with exactly `Asks:`; an id is `ask-` plus 8 digits, 4 digits and letters, digits or underscores, each counted once; `none` needs a non-empty reason in parentheses, and `Asks:` alone, `Asks: none` or `Asks: none ()` count as missing.
+
+A job without one is refused before it starts, with a message saying what to add, unless the call passes `no_ask` with the reason. A reply that continues a task is not checked again. Results (and job state files) carry `asks` (the ids), `asks_state` (`linked` or `none-given`), `asks_why` and `no_ask`. When the brief has its own line, that line is the one recorded and `no_ask` is kept beside it. A `no_ask` reason is also put at the top of the worker's brief as `Asks: none (reason)`, and the OpenCode fallback brief of a `start_warriorgpt_job` repeats the job's line, so whatever reads the run folder sees the same link.
 
 #### The delete guard
 

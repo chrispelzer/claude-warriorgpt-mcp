@@ -142,6 +142,9 @@ test('jobs: a retry line in the log becomes next_retry', () => {
         at: new Date(1_004_500).toISOString() });
 });
 
+// These tests are about jobs, not about asks (test/asks.test.mjs is): every start gets a no_ask reason unless it has one.
+const fixtureAsks = (name, args) => (/^start_/.test(name) && args && !args.reply && !('no_ask' in args) ? { ...args, no_ask: 'test fixture' } : args);
+
 // The server as a long-lived child: requests go in one at a time, as a client sends them.
 function server(env = {}) {
     const home = join(dir, 'home');
@@ -168,7 +171,7 @@ function server(env = {}) {
         const n = ++id;
         waiting.set(n, (msg) => done(msg.result ? { ...msg.result, text: msg.result.content[0].text } : { rpcError: msg.error, text: '' }));
         child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method: 'tools/call',
-            params: { name, arguments: args, ...(meta ? { _meta: meta } : {}) } }) + '\n');
+            params: { name, arguments: fixtureAsks(name, args), ...(meta ? { _meta: meta } : {}) } }) + '\n');
     });
     const close = () => new Promise((done) => {
         child.on('close', (code) => done({ code, stderr }));
@@ -200,9 +203,10 @@ test('server: the job tools are listed, and ask_warriorgpt points checked work a
         'get_warriorgpt_job_result', 'cancel_warriorgpt_job', 'start_opencode_job']);
     assert.match(list[0].description, /start_warriorgpt_job/);
     assert.match(list[2].description, /30 s/);
-    // start_warriorgpt_job takes ask_warriorgpt's arguments plus opencode_fallback.
-    const { opencode_fallback, ...jobProps } = list[1].inputSchema.properties;
+    // start_warriorgpt_job takes ask_warriorgpt's arguments plus opencode_fallback and no_ask.
+    const { opencode_fallback, no_ask, ...jobProps } = list[1].inputSchema.properties;
     assert.ok(opencode_fallback);
+    assert.ok(no_ask);
     assert.deepEqual({ ...list[1].inputSchema, properties: jobProps }, list[0].inputSchema);
 });
 

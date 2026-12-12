@@ -73,6 +73,7 @@ export function jobState(job, kind, t) {
         state: job.state, created: iso(job.created), started: iso(job.started), finished: iso(job.finished), updated: iso(t),
         server_pid: process.pid, host: hostname(), session: SESSION, worker: job.worker || null,
         exit: Number.isInteger(r.exit) ? r.exit : null, ok: typeof r.ok === 'boolean' ? r.ok : null,
+        ...(job.args?._asks || {}),
         error: job.error ? String(job.error.message || job.error).slice(0, 300) : null,
     };
 }
