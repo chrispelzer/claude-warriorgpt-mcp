@@ -43,6 +43,9 @@ afterEach(() => {
     for (const c of children.splice(0)) if (c.exitCode === null) c.kill();
 });
 
+// These tests are about jobs, not about asks (test/asks.test.mjs is): every start gets a no_ask reason unless it has one.
+const fixtureAsks = (name, args) => (/^start_/.test(name) && args && !args.reply && !('no_ask' in args) ? { ...args, no_ask: 'test fixture' } : args);
+
 // The server as a long-lived child. It runs with the fetch mock preloaded, and the delegate it starts inherits that.
 function server(env = {}) {
     const home = join(dir, 'home');
@@ -68,7 +71,7 @@ function server(env = {}) {
     const tool = (name, args) => new Promise((done) => {
         const n = ++id;
         waiting.set(n, (msg) => done(msg.result ? { ...msg.result, text: msg.result.content[0].text } : { rpcError: msg.error, text: '' }));
-        child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method: 'tools/call', params: { name, arguments: args } }) + '\n');
+        child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method: 'tools/call', params: { name, arguments: fixtureAsks(name, args) } }) + '\n');
     });
     const list = () => new Promise((done) => {
         const n = ++id;

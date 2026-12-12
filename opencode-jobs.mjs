@@ -65,9 +65,9 @@ export function snapshotBase(dir) {
 }
 
 // A brief that stands alone, for a worker taking over a task whose check never passed.
-export function fallbackBrief({ prompt, files, check, cwd, root, failure }) {
+export function fallbackBrief({ prompt, files, check, cwd, root, failure, asks }) {
     const rel = (p) => relative(root, p).split(sep).join('/');
-    const parts = ['# Task', '', String(prompt ?? ''), '', '## Files to change'];
+    const parts = [...(asks ? [asks, ''] : []), '# Task', '', String(prompt ?? ''), '', '## Files to change'];
     for (const f of files || []) parts.push(`- ${rel(f)}`);
     parts.push('', '## Check');
     const from = cwd && resolve(cwd) !== resolve(root) ? ` from \`${rel(cwd)}\`` : '';
