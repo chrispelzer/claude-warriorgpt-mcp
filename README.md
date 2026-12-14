@@ -304,9 +304,31 @@ Claude sees the tool description, but works best with a short rule in your `CLAU
 
 > Use `ask_warriorgpt` for small, fully specified code generation (boilerplate, a straightforward function, tests for existing code). Attach inputs with `context_files`; set `output_file` for one new file, or list every file to create or change in `files`; then read and check the result. Split mixed tasks so the mechanical part still goes to WarriorGPT. Keep design, debugging, and subtle logic with Claude.
 
+### Per session: the `waynestate` plugin and `/warriorgpt`
+
+The repo is also a Claude Code plugin marketplace. Its `waynestate` plugin adds `/warriorgpt`, which turns WarriorGPT mode on or off in the current session, in the terminal, an IDE or the desktop app:
+
+```
+claude plugin marketplace add chrispelzer/claude-warriorgpt-mcp
+claude plugin install waynestate@waynestate
+```
+
+Then type `/waynestate:warriorgpt` (plain `/warriorgpt` works too) to flip the mode, or add `on` or `off`. Sessions start with the mode off.
+
+While the mode is on:
+
+- Claude gets [`warriorgpt-mode.md`](warriorgpt-mode.md) as context. It gets the file again when the session is resumed or compacted.
+- A hook blocks Claude's own code edits: Edit, Write, MultiEdit, NotebookEdit and PhpStorm's editing tools. Markdown and `.txt` files, `~/.claude` and temp folders are still allowed. Claude has to delegate the code instead. Set `WARRIORGPT_ALLOW_EDITS=1` to lift the block.
+
+Turning the mode off lifts the block at once and tells Claude to work as usual.
+
+The mode is kept per session, as marker files in `~/.claude/warriorgpt/sessions/` (markers older than 30 days are cleared). A status line can check for `~/.claude/warriorgpt/sessions/<session id>` to show the mode.
+
+Start a session with `WARRIORGPT_MODE=on` set to have the mode on from the start, for example `alias claude-warriorgpt='WARRIORGPT_MODE=on claude'`.
+
 ### Only in some sessions: a `claude-warriorgpt` alias
 
-A rule in `CLAUDE.md` applies to every session. To delegate only when you choose to, put the rule in its own file and start Claude Code with it appended to the system prompt. Plain `claude` sessions are unaffected.
+A rule in `CLAUDE.md` applies to every session. Without the plugin, you can still delegate only when you choose to: put the rule in its own file and start Claude Code with it appended to the system prompt. This gives the same mode prompt but no edit block. Plain `claude` sessions are unaffected.
 
 1. Copy [`warriorgpt-mode.md`](warriorgpt-mode.md), which the npm install includes, to `~/.claude/`. It tells Claude which tasks to send to WarriorGPT and which to keep. Edit your copy to taste; rerun the copy after an update to pick up changes.
 
