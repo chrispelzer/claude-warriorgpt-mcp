@@ -1,0 +1,7 @@
+{
+  "name": "waynestate",
+  "description": "Wayne State tools for Claude Code: /warriorgpt turns WarriorGPT mode on or off per session",
+  "version": "1.0.0",
+  "repository": "https://github.com/chrispelzer/claude-warriorgpt-mcp",
+  "license": "MIT"
+}

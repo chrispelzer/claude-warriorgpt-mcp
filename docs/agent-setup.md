@@ -26,6 +26,7 @@ You are installing the `ask_warriorgpt` MCP server for the user. The exact comma
 
 5. **WarriorGPT mode [optional].** Ask the user whether they want delegation in every session or only when they choose.
    - Every session: add the README's example rule to `~/.claude/CLAUDE.md`, unless a similar rule is there already.
-   - Only when they choose: follow the README's "claude-warriorgpt alias" steps. If `~/.claude/warriorgpt-mode.md` already exists, show the user the diff against the packaged copy and ask before overwriting it. Skip the alias if their shell config already defines `claude-warriorgpt`.
+   - Only when they choose (recommended): install the `waynestate` plugin from the README's "Per session" section. Then the user can type `/warriorgpt` in any session to turn the mode on or off.
+   - Only when they choose, without the plugin: follow the README's "claude-warriorgpt alias" steps. If `~/.claude/warriorgpt-mode.md` already exists, show the user the diff against the packaged copy and ask before overwriting it. Skip the alias if their shell config already defines `claude-warriorgpt`.
 
 6. **Finish [User].** Tell the user to open a new terminal, start Claude Code (or `claude-warriorgpt`), and check `/mcp` shows `warriorgpt` as connected. If it fails, use the README's troubleshooting table.

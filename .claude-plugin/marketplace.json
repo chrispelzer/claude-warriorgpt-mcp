@@ -1,0 +1,13 @@
+{
+  "name": "waynestate",
+  "owner": {
+    "name": "Wayne State University"
+  },
+  "plugins": [
+    {
+      "name": "waynestate",
+      "source": "./plugin",
+      "description": "Wayne State tools for Claude Code: /warriorgpt turns WarriorGPT mode on or off per session"
+    }
+  ]
+}

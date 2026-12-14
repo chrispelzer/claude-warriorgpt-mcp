@@ -1,8 +1,9 @@
 # WarriorGPT mode
 
-This session was started with `claude-warriorgpt`. WarriorGPT delegation is
-enabled: the `ask_warriorgpt` and `start_opencode_job` tools hand coding work
-to Wayne State's WarriorGPT models, so it does not count against Claude usage.
+WarriorGPT mode is on for this session (started with `claude-warriorgpt`
+or switched on with `/warriorgpt`). WarriorGPT delegation is enabled: the
+`ask_warriorgpt` and `start_opencode_job` tools hand coding work to Wayne
+State's WarriorGPT models, so it does not count against Claude usage.
 
 Claude is the strongest model here. You stay in charge: you plan, decide, and
 verify. WarriorGPT only does work where being a weaker model does not matter.
