@@ -71,8 +71,8 @@ checked call can take several minutes, longer than one MCP call may wait, so
 start checked tasks with `start_warriorgpt_job` (same arguments), keep working,
 poll `get_warriorgpt_job_status` about every 30 s, and when it is done read
 `get_warriorgpt_job_result` and review the diff. The `warriorgpt-ask` CLI
-through Bash with `run_in_background` also works (see the README, "Background
-jobs"). A passing result, or CLI exit 0, means the check passed; with
+through Bash with `run_in_background` also works (see docs/jobs.md, "Progress
+and the CLI"). A passing result, or CLI exit 0, means the check passed; with
 `verify`, that holds even when the self-check ran out of steps (its edits are
 undone if they broke the check). `fallback: opencode` in the result, or exit 4,
 means the check never passed and every file is back as it was. A
@@ -101,7 +101,7 @@ can: it starts an OpenCode agent on WarriorGPT in a git worktree on branch
 `dl/<name>`, with the user's uncommitted work included, and returns a job_id
 at once. It costs no more Claude usage than a job (your brief and your
 review), takes longer, and passed every round of the harder tasks in the
-README's bench where the check loop missed. Use it for a real code change:
+benchmark in docs/benchmark.md where the check loop missed. Use it for a real code change:
 when the task
 - needs the model to run the code or tests and fix its own mistakes,
 - needs it to read nearby files you cannot name up front,

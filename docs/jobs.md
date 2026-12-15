@@ -1,0 +1,71 @@
+# Background and OpenCode jobs
+
+An MCP tool call blocks until it returns, and a checked task can run for several minutes, longer than an MCP client waits on one call. For anything with `check`, use the job tools instead of `ask_warriorgpt`:
+
+| Tool | What it does |
+|---|---|
+| `start_warriorgpt_job` | Takes the same arguments as `ask_warriorgpt`, starts the run in the server process and returns a `job_id` at once. Bad arguments (for example `check` without `files`) fail here, not later. It also takes `opencode_fallback` (default true): when the check never passes, the same job hands the task to an OpenCode worker (see [OpenCode jobs](#opencode-jobs)). |
+| `start_opencode_job` | Starts an OpenCode coding agent on WarriorGPT in a git worktree and returns a `job_id` at once. See [OpenCode jobs](#opencode-jobs). |
+| `get_warriorgpt_job_status` | `job_id` gives the state (`queued`, `running`, `cancelling`, `done`, `failed`, `cancelled`), the time elapsed, progress (one-shot replies, the latest tool-loop step, request retries, and `next_retry: {attempt, of, reason, at}` while a retry is waiting), the job it waits for (`waiting_for`) when it is queued behind one, the last `log_lines` log lines (default 15, max 100) and `next_poll_s`. With no `job_id` it lists every job. |
+| `get_warriorgpt_job_result` | The result of a finished job, in the same shape `ask_warriorgpt` returns: the text, `isError`, and `structuredContent` with `ok`, `fallback` and `attempts` when the check never passed. An OpenCode job answers with `structuredContent` `{ok, kind: "opencode", exit, status, name, branch, worktree, base_sha, commits, run_dir, needs_input}`. A job that has not finished answers with its state instead. |
+| `cancel_warriorgpt_job` | Stops the job's requests and checks and puts every file it may change back as it was. For an OpenCode job it stops the worker; its worktree and any commits stay where they are, unmerged. A queued job is dropped at once; a running one usually stops within a second or two, and the call waits up to 5 s for that. |
+
+The status and result tools take `wait_s` (at most 30): the call waits that long for the job to finish, and answers as soon as it does. The tool descriptions ask the model to poll about every 30 s (15 s in the first minute, 60 s after five minutes) and to do other work in between.
+
+Jobs live in the server process. At most three run at once (`WARRIORGPT_MAX_JOBS`) and the rest queue, up to 20. A job whose `files` or `output_file` overlap those of a running job, or of a job queued before it, waits until that job finishes: a job that misses restores its files from its own snapshot, which would wipe the other job's edits. Finished jobs are kept for an hour. When the client disconnects, running jobs are cancelled and their files restored, since nobody is left to read the results; a plain `ask_warriorgpt` call still in flight finishes as before. On SIGTERM or SIGINT the server cancels every run, jobs and plain calls alike, waits for their files to be restored (at most 10 s), and then exits. Each job also leaves a small state file on disk for dashboards (see [Job state files](#job-state-files)).
+
+## Job state files
+
+Jobs live in the server process, so a dashboard or another tool cannot ask it what runs. Each job therefore also has a state file, `jobs/<job_id>.json` in the state directory (`%LOCALAPPDATA%\warriorgpt-mcp` on Windows, `~/.local/share/warriorgpt-mcp` elsewhere). It is written when the job is queued, starts, names its OpenCode worker and finishes, always whole (written to a temporary name, then renamed), and removed when the server forgets the job an hour after it finished. A server that died leaves its files behind; the next server to start removes the ones older than a day.
+
+```json
+{ "v": 1, "id": "oc-5d504358", "kind": "opencode", "name": "fix-login", "dir": "/home/me/app", "mode": "write",
+  "model": null, "state": "running", "created": "2026-11-29T21:14:16.000Z", "started": "2026-11-29T21:14:16.010Z",
+  "finished": null, "updated": "2026-11-29T21:14:17.500Z", "server_pid": 41056, "host": "my-pc", "session": "<claude code session id>",
+  "worker": { "name": "fix-login", "model": "warriorgpt/local.qwen3.8-27b", "mode": "write", "run_dir": "<state dir>/runs/app/fix-login" },
+  "exit": null, "ok": null, "error": null }
+```
+
+`kind` is `ask` (`start_warriorgpt_job`) or `opencode`; `state` is the job state the status tool reports; `model` is the one the call named (null: the default); `worker` is the OpenCode worker once it has started (an ask job gets one when it falls back); `exit` and `ok` come from the result. A file never holds the prompt, the brief, file contents or the log. A reader should treat a job whose `server_pid` is gone on `host` as ended. Set `WARRIORGPT_JOBS_DIR` to another folder, or to `off` for none.
+
+## Progress and the CLI
+
+A `tools/call` that carries `_meta.progressToken` gets `notifications/progress` messages while `ask_warriorgpt` runs, one for each reply, tool-loop step or retry, with a short message like `1 one-shot reply, fix step 4 of 30`. Clients that reset their tool timeout on progress can then wait out a checked call. Unknown tool names, both MCP tools and the tool loop's tools, are answered with the list of real ones.
+
+The `warriorgpt-ask` CLI with the Bash tool's `run_in_background` still works. Claude keeps working, gets notified when it exits, reads the summary and the JSON line, and reviews `git diff`:
+
+```sh
+warriorgpt-ask --prompt-file /tmp/brief.md --files src/a.js,test/a.test.js --check "npm test" --cwd "$PWD"
+```
+
+## OpenCode jobs
+
+`start_opencode_job` runs `warriorgpt-delegate` (see [docs/opencode-subagent.md](opencode-subagent.md)) in the server process: an OpenCode agent on a WarriorGPT model that reads the repo, edits files, runs commands and commits its work. It needs OpenCode installed (steps 1 and 2 of [docs/opencode-subagent.md](opencode-subagent.md)); no OpenCode provider setup is needed, and none of yours is used. The worker is sealed: its OpenCode config names only the WarriorGPT provider and leaves out your own config, plugins and logins, so it cannot spend an OpenCode Go or other subscription. Its one plugin is the package's [delete guard](#the-delete-guard).
+
+| Argument | Meaning |
+|---|---|
+| `dir` | Absolute path of the project (required). Write mode needs a git repository. |
+| `brief` | The task. It must stand alone: the worker sees only this, the files under `dir` and any `instructions` files. |
+| `mode` | `write` (default): edit and commit on branch `dl/<name>` in a worktree under the state directory. `read`: only read and report. |
+| `name` | Task name (lower-case letters, digits, dashes); made up when left out. A reply needs it. |
+| `reply` | With `name` and `dir`, answers the worker's questions and continues the same session. |
+| `model`, `timeout_min`, `instructions` | WarriorGPT model id (default `local.qwen3.8-27b`); minutes before the worker is stopped (default 30, max 240); absolute paths of extra instruction files. |
+| `include_uncommitted` | Default true: the worktree starts from a snapshot commit of your uncommitted and untracked (not ignored) work, built in a temporary index, so your own index, HEAD and files are never touched. The result then says to bring over only the worker's commits with `git cherry-pick <snapshot>..dl/<name>`. |
+
+Poll it with the same job tools, about every 60 s; a task usually takes 1 to 10 minutes. `exit` in the result is the delegate's exit code: 0 done (review the diff it names, then merge yourself; the worker never merges or pushes), 4 the worker asked questions (`needs_input: true`, not an error: answer with `reply`), 9 no change made, 8 timed out, 3 WarriorGPT unreachable, 1 or 10 failed or partial. At most two OpenCode jobs run at once (`WARRIORGPT_MAX_OPENCODE_JOBS`), since each holds a worktree.
+
+When a `start_warriorgpt_job` with a check never passes, every file is restored and, unless `opencode_fallback` is false, the same job starts an OpenCode worker on branch `dl/fb-<id>` in the repository that holds the files, with a brief made from the prompt, the files, the check and the last failure. The job stays running until the worker finishes. Its result carries `fallback: "opencode"`, the ask's `attempts`, and the worker's result under `opencode`; the text has both. A folder outside git skips the fallback and says so.
+
+### The delete guard
+
+Every worker runs with a small OpenCode plugin, [`delegate/opencode/plugins/delete-guard.js`](../delegate/opencode/plugins/delete-guard.js), that reads each shell command before it runs ([`delete-guard.mjs`](../delete-guard.mjs) holds the rules). It refuses:
+
+- a recursive delete whose target is outside the worker's worktree (or its run folder), or is the worktree root itself: `rm -r`/`-rf`/`--recursive`, `find ... -delete` and `find ... -exec rm`, `rd /s` and `rmdir /s`, `Remove-Item -Recurse` and its aliases, `rimraf`, `git clean` run outside the worktree, and `shutil.rmtree`, `fs.rmSync(..., { recursive: true })` or `rimraf` in `node -e` and `python -c` code. It follows `cd`, `bash -c`, `powershell -Command`, `cmd /c` and `$(...)`.
+- any of those whose target is a drive or is named like one (`C:`, `C:\`, `/c`, `/`, `C:*`, a name holding U+F03A, the character Git Bash stores for `:`), or that would walk into a folder named like one;
+- any of those whose target cannot be known (a variable, command substitution, `xargs` input, pipeline input to `Remove-Item`), so the worker writes the literal path instead;
+- a link inside the worktree whose real path is outside it;
+- on Windows, a `docker run` or `docker create` with `-v` or `--mount` that does not set `MSYS_NO_PATHCONV=1` in the same command, or whose host path has a backslash. Git Bash rewrites those paths, and a backslash path can leave a folder named `C:` in the worktree.
+
+`rm -rf node_modules`, `rm -rf ./build`, `rm -rf "$PWD/tmp"` and `MSYS_NO_PATHCONV=1 docker run -v "C:/path/to/worktree:/work" ...` run as before (the worker agent's own permissions still deny the plain `rm -rf <path>` spelling, as they always did). A refusal is a tool error that names the rule and the allowed form, so the worker can retry correctly, and it is logged as one JSON line (time, job, command, rule, target) in `guard.jsonl` in the state directory. The worker rules say the same in one paragraph, and tell the worker to stop with `NEEDS_INPUT` rather than delete a drive-named folder.
+
+The guard is a parser, not a sandbox: it does not see a script the worker writes to a file and then runs, or deletes in languages other than shell, PowerShell, cmd, Node and Python inline code.
