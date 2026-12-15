@@ -120,7 +120,7 @@ Type `/warriorgpt` (or `/waynestate:warriorgpt`) to flip it, or add `on` or `off
 While it's on:
 
 - Claude gets [`warriorgpt-mode.md`](warriorgpt-mode.md) as context, and again after a resume or compact.
-- A hook blocks Claude's own code edits (Edit, Write, MultiEdit, NotebookEdit and PhpStorm's edit tools), so it has to delegate. Markdown, `.txt`, `~/.claude` and temp folders are still allowed. `WARRIORGPT_ALLOW_EDITS=1` lifts the block.
+- A hook blocks Claude's own code edits (Edit, Write, MultiEdit, NotebookEdit and PhpStorm's edit tools), so it has to delegate. Markdown and `.txt` edits are allowed up to 40 lines at a time: enough for notes and small fixes, while doc rewrites get delegated too. Anything in `~/.claude` or a temp folder is allowed. `WARRIORGPT_ALLOW_EDITS=1` lifts the block.
 
 The mode is stored per session as a marker file in `~/.claude/warriorgpt/sessions/`, which a status line can check. Markers older than 30 days are cleared. Start a session with `WARRIORGPT_MODE=on` to have it on from the start, e.g. `alias claude-warriorgpt='WARRIORGPT_MODE=on claude'`.
 

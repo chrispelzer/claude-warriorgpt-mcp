@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.dirname(here);
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const DOC_LINE_LIMIT = 40;
+const DOC_EXTENSIONS = ['.md', '.markdown', '.txt'];
 const PHPSTORM_EDIT_SUFFIXES = [
     '__apply_patch',
     '__create_new_file',
@@ -150,6 +152,37 @@ function promptMode(input) {
     });
 }
 
+function lineCount(text) {
+    if (typeof text !== 'string' || text === '') {
+        return 0;
+    }
+    if (text.endsWith('\n')) {
+        text = text.slice(0, -1);
+    }
+    return text.split('\n').length;
+}
+
+function addedLines(tool, toolInput) {
+    if (tool === 'Write') {
+        return lineCount(toolInput.content);
+    }
+    if (tool === 'Edit') {
+        return lineCount(toolInput.new_string);
+    }
+    if (tool === 'MultiEdit') {
+        const edits = Array.isArray(toolInput.edits) ? toolInput.edits : [];
+        let total = 0;
+        for (const entry of edits) {
+            total += lineCount(entry && typeof entry === 'object' ? entry.new_string : undefined);
+        }
+        return total;
+    }
+    if (tool.startsWith('mcp__phpstorm__')) {
+        return lineCount(toolInput.newText ?? toolInput.text ?? toolInput.content);
+    }
+    return 0;
+}
+
 function guardMode(input) {
     const id = sessionId(input);
     if (id === '' || !existsSync(markerFor(id))) {
@@ -168,10 +201,6 @@ function guardMode(input) {
     const toolInput = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
     const p = toolInput.file_path ?? toolInput.notebook_path ?? toolInput.pathInProject ?? '';
     const filePath = typeof p === 'string' ? p : '';
-    const lower = filePath.toLowerCase();
-    if (lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt')) {
-        return;
-    }
     const resolved = path.resolve(filePath);
     const allowedDirs = [
         path.join(os.homedir(), '.claude'),
@@ -187,10 +216,23 @@ function guardMode(input) {
             return;
         }
     }
+    const lower = filePath.toLowerCase();
+    if (DOC_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+        const lines = addedLines(tool, toolInput);
+        if (lines <= DOC_LINE_LIMIT) {
+            return;
+        }
+        deny(`WarriorGPT mode: Claude does not write docs itself either (${tool} adds ${lines} lines to ${filePath}). Send the rewrite to ask_warriorgpt with the facts, the structure and a style example as context_files, then review it against the source. Markdown and text edits of ${DOC_LINE_LIMIT} lines or fewer are allowed. The user can turn the mode off with /warriorgpt.`);
+        return;
+    }
+    deny(`WarriorGPT mode: Claude orchestrates and does not edit code (${tool} on ${filePath || '(no path)'}). Delegate the change with ask_warriorgpt, start_warriorgpt_job, start_opencode_job or the warrior-coder agent, then review and merge its diff. Do not work around this with Bash or another tool; if WarriorGPT fails twice, stop and tell the user. The user can turn the mode off with /warriorgpt.`);
+}
+
+function deny(reason) {
     emit({
         hookEventName: 'PreToolUse',
         permissionDecision: 'deny',
-        permissionDecisionReason: `WarriorGPT mode: Claude orchestrates and does not edit code (${tool} on ${filePath || '(no path)'}). Delegate the change with ask_warriorgpt, start_warriorgpt_job, start_opencode_job or the warrior-coder agent, then review and merge its diff. Do not work around this with Bash or another tool; if WarriorGPT fails twice, stop and tell the user. The user can turn the mode off with /warriorgpt.`,
+        permissionDecisionReason: reason,
     });
 }
 

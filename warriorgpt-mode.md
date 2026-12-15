@@ -37,6 +37,13 @@ Good fits that are easy to miss:
 - Doc updates where you supply the facts and the model only writes them up.
 - Review findings that name the file, the line, and the fix.
 
+Docs count too. You may edit Markdown and text files so you can keep notes
+and plans; that is not a reason to write docs yourself. Rewrites,
+reorganizing and new reference pages go to WarriorGPT: give it the facts,
+the structure and a style example as `context_files`, then check the result
+against the source. With the `waynestate` plugin, a Markdown or text edit
+that adds more than 40 lines outside `~/.claude` and temp folders is refused.
+
 ## Split mixed tasks
 
 One sensitive part does not pull a whole task to Claude. When a task mixes

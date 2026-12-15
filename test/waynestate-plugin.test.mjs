@@ -54,6 +54,12 @@ function marker(stateDir, id) {
 // A code file outside every location the guard allows (Claude config, temp
 // dirs), so it is denied on Linux, macOS and Windows alike.
 const projectFile = path.join(os.homedir(), 'wgpt-test-project', 'app.js');
+const docFile = path.join(os.homedir(), 'wgpt-test-project', 'README.md');
+const txtFile = path.join(os.homedir(), 'wgpt-test-project', 'notes.txt');
+
+function docLines(n) {
+    return Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n');
+}
 
 test('start without a marker gives no output', () => {
     const { out } = run('start', { source: 'startup', session_id: 's1' });
@@ -149,6 +155,66 @@ test('guard allows writing into the temp dir', () => {
         tool_name: 'Write',
         tool_input: { file_path: path.join(os.tmpdir(), 'x.js') },
         session_id: 'g4',
+    }, {}, on.stateDir);
+    assert.equal(out, null);
+});
+
+test('guard allows a Write of 40 lines to a Markdown file', () => {
+    const on = run('prompt', { prompt: '/warriorgpt on', session_id: 'g8' });
+    const { out } = run('guard', {
+        tool_name: 'Write',
+        tool_input: { file_path: docFile, content: docLines(40) },
+        session_id: 'g8',
+    }, {}, on.stateDir);
+    assert.equal(out, null);
+});
+
+test('guard denies a Write of 41 lines to a Markdown file', () => {
+    const on = run('prompt', { prompt: '/warriorgpt on', session_id: 'g9' });
+    const { out } = run('guard', {
+        tool_name: 'Write',
+        tool_input: { file_path: docFile, content: docLines(41) },
+        session_id: 'g9',
+    }, {}, on.stateDir);
+    assert.equal(out.hookSpecificOutput.hookEventName, 'PreToolUse');
+    assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+    assert.ok(out.hookSpecificOutput.permissionDecisionReason.includes('adds 41 lines'));
+});
+
+test('guard denies an Edit whose new_string has 41 lines on a .txt file', () => {
+    const on = run('prompt', { prompt: '/warriorgpt on', session_id: 'g10' });
+    const { out } = run('guard', {
+        tool_name: 'Edit',
+        tool_input: { file_path: txtFile, old_string: 'x', new_string: docLines(41) },
+        session_id: 'g10',
+    }, {}, on.stateDir);
+    assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+    assert.ok(out.hookSpecificOutput.permissionDecisionReason.includes('adds 41 lines'));
+});
+
+test('guard counts MultiEdit edits together', () => {
+    const on = run('prompt', { prompt: '/warriorgpt on', session_id: 'g11' });
+    const { out } = run('guard', {
+        tool_name: 'MultiEdit',
+        tool_input: {
+            file_path: docFile,
+            edits: [
+                { old_string: 'a', new_string: docLines(21) },
+                { old_string: 'b', new_string: docLines(21) },
+            ],
+        },
+        session_id: 'g11',
+    }, {}, on.stateDir);
+    assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+    assert.ok(out.hookSpecificOutput.permissionDecisionReason.includes('adds 42 lines'));
+});
+
+test('guard allows a Write of 41 lines to a Markdown file in the temp dir', () => {
+    const on = run('prompt', { prompt: '/warriorgpt on', session_id: 'g12' });
+    const { out } = run('guard', {
+        tool_name: 'Write',
+        tool_input: { file_path: path.join(os.tmpdir(), 'big.md'), content: docLines(41) },
+        session_id: 'g12',
     }, {}, on.stateDir);
     assert.equal(out, null);
 });
