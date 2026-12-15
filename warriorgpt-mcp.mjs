@@ -235,7 +235,7 @@ const ocEnvMax = () => {
     const n = Number(process.env.WARRIORGPT_MAX_OPENCODE_JOBS);
     return Number.isInteger(n) && n >= 1 ? n : 2;
 };
-// One state file per job, for dashboards outside this process (README, "Job state files"). WARRIORGPT_JOBS_DIR=off turns them off.
+// One state file per job, for dashboards outside this process (docs/jobs.md, "Job state files"). WARRIORGPT_JOBS_DIR=off turns them off.
 const jobsDir = (() => {
     const d = process.env.WARRIORGPT_JOBS_DIR;
     if (d === 'off') return null;

@@ -34,7 +34,7 @@ Reinstall after changes, then start a new Claude Code session and check `/mcp`.
 - `common.mjs`: shared API base, default model, API key lookup, state paths.
 - `delegate/`: worker rules (`WORKER_RULES.md`) and the OpenCode agent definitions (`opencode/agents/`) the runner uses.
 - `warriorgpt-mode.md`: the system prompt appended by the `claude-warriorgpt` alias.
-- `docs/`: agent setup guide and OpenCode subagent guide.
+- `docs/`: the reference behind the README (the `ask_warriorgpt` tool, jobs, retries, the benchmark), the agent setup guide and the OpenCode subagent guide.
 - `test/`: `node:test` suites.
 
 `server.test.mjs` runs the server as a child process with `test/mock-fetch.mjs` preloaded via `--import`. It replaces `fetch` with a canned WarriorGPT reply, so tests never call the real API and need no API key.
