@@ -172,7 +172,7 @@ If you also use the [OpenCode subagent](docs/opencode-subagent.md), put its rule
 | `WARRIORGPT_JOBS_DIR` | Where [job state files](docs/jobs.md#job-state-files) go. Default `jobs` in the state directory; `off` for none. |
 | `WARRIORGPT_MAX_RETRIES` | Retries after a 429, dropped connection or cut stream. Default 5; 0 turns them off. |
 | `WARRIORGPT_RETRY_BASE_MS` | First retry backoff in ms, doubling up to 30 s. Default 1000. |
-| `WARRIORGPT_HEADER_TIMEOUT_MS` | How long to wait for response headers before retrying. Default 90000. |
+| `WARRIORGPT_HEADER_TIMEOUT_MS` | How long to wait for response headers before retrying. Default 180000. |
 | `WARRIORGPT_IDLE_TIMEOUT_MS` | How long a stream can go quiet before retrying. Default 120000. |
 
 Pass variables at registration with `claude mcp add ... -e WARRIORGPT_MODEL=local.gpt-oss-120b -- ...`. Don't pass the API key that way: Claude Code saves it in plain text in its config.
