@@ -9,7 +9,7 @@
     "warriorgpt-delegate": "warriorgpt-delegate.mjs"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --import ./test/setup.mjs --test"
   },
   "files": [
     "warriorgpt-mcp.mjs",
