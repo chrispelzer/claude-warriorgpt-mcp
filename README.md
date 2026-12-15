@@ -88,7 +88,7 @@ Details:
 
 - `local.qwen3.8-27b`: 262k context, best general coder (default)
 - `local.gpt-oss-120b`: 131k context, better reasoning, slower
-- `local.laguna-s-2.1`: 131k context; may not be on the gateway yet
+- `local.laguna-s-2.1`: 131k context
 - `local.gemma-4-31b`: 131k context
 
 ## Getting good results

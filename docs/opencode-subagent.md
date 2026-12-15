@@ -83,7 +83,7 @@ warriorgpt-delegate --probe
 
 What it does on each run:
 
-- **Checks the model first.** A model that does not answer (Laguna, for now) exits 3 straight away instead of hanging.
+- **Checks the model first.** A model that does not answer exits 3 straight away instead of hanging.
 - **Keeps the worker off your checkout.** In write mode in a git repo it creates a worktree on branch `dl/<name>` from `--base` (default `HEAD`) and the worker commits there. Uncommitted changes in your checkout are not in the worktree. Outside git it works in the folder itself and lists every file added, changed, or deleted.
 - **Builds the config itself.** The worker's OpenCode config holds the WarriorGPT provider only: no MCP servers, skills, `AGENTS.md` or `CLAUDE.md`, none of your plugins, and nothing from your own OpenCode config. The one plugin it loads is the package's own delete guard (see [The delete guard](jobs.md#the-delete-guard)). The worker's instructions are the packaged [`delegate/WORKER_RULES.md`](../delegate/WORKER_RULES.md) plus any `--instructions` files.
 - **Uses two OpenCode agents.** `delegate-worker` writes; `delegate-reader` (`--mode read`) answers questions and cannot edit files or run destructive commands. Both have OpenCode's question tool turned off, because an unattended run would hang on it. These permissions limit OpenCode's tools; they are not a sandbox, and a shell command can still reach outside the folder.
