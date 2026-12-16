@@ -97,6 +97,18 @@ test('exit 1 when a reply without --check cannot be applied', () => {
     assert.equal(readFileSync(one, 'utf8'), 'start\n');
 });
 
+test('--diff appends a unified diff to the printed result, and not by default', () => {
+    const { one, prompt } = setup();
+    const plain = ask(['--prompt-file', prompt, '--files', one], { replies: [block(one, edit('start', 'good'))] });
+    assert.equal(plain.code, 0, plain.err);
+    assert.doesNotMatch(plain.out, /@@/, 'no diff by default');
+    writeFileSync(one, 'start\n');
+    const r = ask(['--prompt-file', prompt, '--files', one, '--diff'], { replies: [block(one, edit('start', 'good'))] });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /--- .*one\.txt\n\+\+\+ .*one\.txt\n@@ -1,1 \+1,1 @@\n-start\n\+good/);
+    assert.deepEqual(r.json.files.map((f) => [f.added, f.removed]), [[1, 1]], 'the JSON line keeps its shape');
+});
+
 test('exit 2 on usage errors', () => {
     assert.equal(ask([]).code, 2);
     assert.equal(ask(['--bogus']).code, 2);

@@ -15,6 +15,7 @@
     "warriorgpt-mcp.mjs",
     "ask.mjs",
     "edits.mjs",
+    "diff.mjs",
     "loop.mjs",
     "workspace.mjs",
     "jobs.mjs",

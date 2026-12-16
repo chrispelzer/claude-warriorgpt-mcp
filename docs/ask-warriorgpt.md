@@ -18,6 +18,7 @@ For an unchanged copy of an existing file, such as an upstream file downloaded t
 | `context_files` | Absolute paths of files to attach, read-only. |
 | `output_file` | Absolute path to write the reply to (overwriting it). Only a short summary comes back. |
 | `files` | Absolute paths the model may create or change. Existing ones are attached and edited in place. Not with `output_file`. |
+| `diff` | With `files` or `output_file`: append a unified diff of the changes (three lines of context, capped at 300 lines) to the end of the success result, so it can be reviewed without running `git diff`. Default `false`. A written file that came straight from a `context_file` is listed with its diff skipped. Failure results carry no diff. |
 | `max_tokens` | Output limit for the first reply. Default 16384. A reply cut off here is an error, and nothing is written. |
 | `loop_max_tokens` | Output limit for each tool-loop step. Default 8192. The loop lane and `verify` steps use 16,384. |
 | `think_budget` | With `files` or `output_file`: how many tokens the first reply may spend thinking before it has written anything. Default 4096. 0 turns it off. See [Thinking limits](#thinking-limits). |
@@ -53,6 +54,8 @@ The result says which edits matched loosely. A loose match never counts if it fi
 A search that misses comes back with a hint: either the replacement is already in the file (so the edit may already be applied), or the closest lines in the file, numbered.
 
 A last block missing its `=== END FILE ===` line is accepted. Files with Windows line endings keep them.
+
+A written file whose final content is byte-identical to one of the attached `context_files` (a single trailing newline is ignored) gets an `(identical to <path>)` note on its summary line, so a copy made from context is visible in the result.
 
 ## Checked calls
 
@@ -193,7 +196,7 @@ warriorgpt-ask --prompt-file brief.md --files src/a.js --files test/a.test.js \
   --context src/util.js --check "npm test" --cwd .
 ```
 
-Flags: `--prompt` or `--prompt-file`, `--files` and `--context` (repeat or comma-separate), `--check`, `--cwd`, `--parallel`, `--no-loop-lane`, `--max-steps`, `--verify`, `--no-loop`, `--max-attempts`, `--check-timeout`, `--keep-failed`, `--log`, `--output-file`, `--model`, `--system-file`, `--max-tokens`, `--loop-max-tokens`, `--think-budget`, `--loop-think-budget`, `--loop-thinking`, `--max-concurrency`, `--json`. Relative paths resolve against the current folder.
+Flags: `--prompt` or `--prompt-file`, `--files` and `--context` (repeat or comma-separate), `--check`, `--cwd`, `--parallel`, `--no-loop-lane`, `--max-steps`, `--verify`, `--no-loop`, `--max-attempts`, `--check-timeout`, `--keep-failed`, `--log`, `--output-file`, `--diff`, `--model`, `--system-file`, `--max-tokens`, `--loop-max-tokens`, `--think-budget`, `--loop-think-budget`, `--loop-thinking`, `--max-concurrency`, `--json`. Relative paths resolve against the current folder.
 
 It prints the result, then one JSON line:
 

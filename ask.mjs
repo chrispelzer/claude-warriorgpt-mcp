@@ -2,7 +2,8 @@
 
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, rmSync, existsSync, realpathSync, statSync, lstatSync } from 'node:fs';
 import { dirname, resolve, join, relative, sep, delimiter, isAbsolute } from 'node:path';
-import { unfence, writeFiles, planFiles, writePlan } from './edits.mjs';
+import { unfence, writeFiles, planFiles, writePlan, identicalContent } from './edits.mjs';
+import { diffText } from './diff.mjs';
 import { runLoop, FIX_SYSTEM, VERIFY_SYSTEM, VERIFY_THINK_BUDGET, VERIFY_MS, headTail, isContextOverflow, timeoutNote } from './loop.mjs';
 import { makeCopy, inside, CantCopyError, copyEnv, probeCopy, sameFailure } from './workspace.mjs';
 import { availableParallelism, homedir } from 'node:os';
@@ -683,6 +684,8 @@ export async function runAsk(args, { signal: stop, onLog } = {}) {
     // With the tool loop (the default with check): one one-shot attempt, then the loop. Without it: retries.
     const loop = !!check && args.loop !== false && args.loop !== 'false';
     const verify = !!check && (args.verify === true || args.verify === 'true');
+    // A unified diff of the changed files, appended to the success text so it can be reviewed without git diff.
+    const wantDiff = args.diff === true || args.diff === 'true';
     // The self-check's time limit; WARRIORGPT_VERIFY_MS overrides it (tests use a short one).
     const verifyMs = Number(process.env.WARRIORGPT_VERIFY_MS) || VERIFY_MS;
     const maxAttempts = loop ? 1 : check ? Math.min(Math.max(Number(args.max_attempts) || 3, 1), MAX_ATTEMPTS) : 1;
@@ -809,9 +812,18 @@ export async function runAsk(args, { signal: stop, onLog } = {}) {
         for (const [f, buf] of snapshot) {
             const now = existsSync(f) ? readFileSync(f, 'utf8') : null;
             const before = buf === null ? null : buf.toString('utf8');
-            if (now !== before) changed.push({ path: f, created: before === null, ...lineDelta(before, now) });
+            if (now !== before) changed.push({ path: f, created: before === null, identical: identicalContent(now, contextPaths),
+                before, after: now, ...lineDelta(before, now) });
         }
         return changed;
+    };
+    // The files field keeps its old shape; the diff uses the richer entries.
+    const lightFiles = (changed) => changed.map((c) => ({ path: c.path, created: c.created, added: c.added, removed: c.removed }));
+    // The unified diff of the changed files, appended to a success text when diff is on.
+    const withDiff = (text, changed) => {
+        if (!wantDiff || !changed.length) return text;
+        const d = diffText(changed);
+        return d ? `${text}\n\n${d}` : text;
     };
     const lineTotals = (changed) => `+${changed.reduce((s, c) => s + c.added, 0)} -${changed.reduce((s, c) => s + c.removed, 0)} ` +
         `lines across ${changed.length} file${changed.length === 1 ? '' : 's'}`;
@@ -929,7 +941,7 @@ export async function runAsk(args, { signal: stop, onLog } = {}) {
             }
             if (reply.finish === 'length') return { reply, thought, error: 'reply was cut off at max_tokens; nothing written.' };
             try {
-                const { plan, summary } = planFiles(reply.text, files, '');
+                const { plan, summary } = planFiles(reply.text, files, '', contextPaths);
                 return { reply, thought, plan, summary: summary.replace(/\n\([^\n]*\)$/, ''), history: msgs };
             } catch (err) {
                 log(`--- ${tag} reply could not be applied\n${err.message}`);
@@ -1188,7 +1200,8 @@ export async function runAsk(args, { signal: stop, onLog } = {}) {
             total.in += reply.usage.in;
             total.out += reply.usage.out;
             const stats = statsFor();
-            const done = (text, changed = []) => ({ ok: true, text, attempts: attempt, usage: { ...total }, files: changed });
+            const done = (text, changed = []) => ({ ok: true, text: withDiff(text, changed), attempts: attempt,
+                usage: { ...total }, files: lightFiles(changed) });
             log(`\n--- attempt ${attempt}${free ? ` (after ${free} free retr${free === 1 ? 'y' : 'ies'})` : ''}: reply ` +
                 `(${reply.usage.in} in / ${reply.usage.out} out, ${reply.usage.reasoning} reasoning, finish ${reply.finish}, ` +
                 `temperature ${sampling.temperature ?? 'default'})\n${reply.text}`);
@@ -1226,14 +1239,19 @@ export async function runAsk(args, { signal: stop, onLog } = {}) {
                 const out = resolve(args.output_file);
                 if (!unfence(reply.text)) throw new Error(`Reply was empty (${stats}); nothing written to ${out}.`);
                 const body = unfence(reply.text) + '\n';
+                const before = existsSync(out) ? readFileSync(out, 'utf8') : null;
                 mkdirSync(dirname(out), { recursive: true });
                 writeFileSync(out, body);
-                return done(`Wrote ${body.split('\n').length - 1} lines to ${out} (${stats}).`);
+                const ident = identicalContent(body, contextPaths);
+                // As before, the output file does not go in the files list; it only feeds the note and the diff.
+                const changed = [{ path: out, created: before === null, identical: ident, before, after: body, ...lineDelta(before, body) }];
+                return { ok: true, attempts: attempt, usage: { ...total }, files: [],
+                    text: withDiff(`Wrote ${body.split('\n').length - 1} lines to ${out} (${stats})${ident ? ` (identical to ${ident})` : ''}.`, changed) };
             }
 
             let summary;
             try {
-                summary = writeFiles(reply.text, files, stats);
+                summary = writeFiles(reply.text, files, stats, contextPaths);
             } catch (err) {
                 // writeFiles wrote nothing, so the files are still as the previous attempt left them.
                 log(`--- attempt ${attempt}: reply could not be applied\n${err.message}`);
@@ -1451,13 +1469,14 @@ export async function runAsk(args, { signal: stop, onLog } = {}) {
         log(`=== ${verifyNote}`);
     }
     const changed = changedFiles();
+    const fileLine = (c) => `${c.created ? 'created' : 'edited'} ${c.path} (+${c.added} -${c.removed})${c.identical ? ` (identical to ${c.identical})` : ''}`;
     const body = passed.loop || verify
         // After a one-shot pass, its own per-file summary is stale once verify has edited: list the files afresh.
-        ? `${passed.loop ? passed.head : passed.head.split('\n')[0]}\n${changed.map((c) => `${c.created ? 'created' : 'edited'} ${c.path} (+${c.added} -${c.removed})`).join('\n')}`
+        ? `${passed.loop ? passed.head : passed.head.split('\n')[0]}\n${changed.map(fileLine).join('\n')}`
         : passed.head;
     // A self-check that did not finish is still a success: the files pass the check (its edits were undone if they
     // broke it). verified: false says the extra review is unfinished, but there is no fallback: the check passed.
-    return { ok: true, attempts: passed.attempts, ...(steps ? { steps } : {}), usage: { ...total }, files: changed,
+    return { ok: true, attempts: passed.attempts, ...(steps ? { steps } : {}), usage: { ...total }, files: lightFiles(changed),
         ...(verified !== undefined ? { verified } : {}), ...(warnings.length ? { warnings } : {}),
-        text: `${body}${verifyNote ? `\n${verifyNote}` : ''}${warnings.map((w) => `\nwarning: ${w}`).join('')}\n${lineTotals(changed)}\n(${statsFor()})` };
+        text: withDiff(`${body}${verifyNote ? `\n${verifyNote}` : ''}${warnings.map((w) => `\nwarning: ${w}`).join('')}\n${lineTotals(changed)}\n(${statsFor()})`, changed) };
 }

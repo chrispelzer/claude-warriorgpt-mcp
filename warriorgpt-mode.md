@@ -62,8 +62,8 @@ Make it the default for tasks that pass the test above where you can name
 every file involved. Attach read-only inputs with `context_files`. For one new
 file, set `output_file`. To create or change several files, list them all in
 `files`: existing ones are attached, the model sends search/replace edits, and
-nothing is written unless every edit applies. Then check the result with
-`git diff`.
+nothing is written unless every edit applies. Pass `diff: true` to get the
+diff in the result, so you can review it without running `git diff`.
 
 To put an unchanged copy of an existing file in place, such as an upstream
 file you downloaded to a scratch folder, use `copy_files` instead of asking
