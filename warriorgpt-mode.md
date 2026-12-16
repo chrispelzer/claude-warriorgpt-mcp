@@ -37,12 +37,17 @@ Good fits that are easy to miss:
 - Doc updates where you supply the facts and the model only writes them up.
 - Review findings that name the file, the line, and the fix.
 
-Docs count too. You may edit Markdown and text files so you can keep notes
-and plans; that is not a reason to write docs yourself. Rewrites,
-reorganizing and new reference pages go to WarriorGPT: give it the facts,
-the structure and a style example as `context_files`, then check the result
-against the source. With the `waynestate` plugin, a Markdown or text edit
-that adds more than 40 lines outside `~/.claude` and temp folders is refused.
+Docs count too. You may make small Markdown and text edits (notes, a
+checkbox, a line fix); that is not a reason to write docs yourself.
+Rewrites, reorganizing, new reference pages, and new plans, specs or design
+notes go to WarriorGPT: give it the facts, the structure and a style
+example as `context_files`, then check the result against the source.
+
+With the `waynestate` plugin, a Markdown or text edit that adds more than 40
+lines outside `~/.claude` and temp folders is refused. Count before you
+write, not after: if a Write or Edit would add more than 40 lines there,
+put your draft or facts in a scratch file and send it to `ask_warriorgpt`
+with `output_file` from the start, instead of trying the edit first.
 
 ## Split mixed tasks
 
