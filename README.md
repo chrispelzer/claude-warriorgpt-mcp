@@ -70,6 +70,7 @@ To update, rerun the `npm install -g` command with the new tag. [CHANGELOG.md](C
 | Tool | Use it for |
 |---|---|
 | `ask_warriorgpt` | A quick call: generate a file, edit a few named files, or answer a question about attached files. Blocks until done. |
+| `copy_files` | An unchanged copy of an existing file, such as an upstream file downloaded to a scratch folder, placed in the project byte for byte, without the content passing through Claude or a model. |
 | `start_warriorgpt_job` | The same thing in the background, for anything with a `check` (a test command). Hands the task to OpenCode by itself if the check never passes. |
 | `start_opencode_job` | A real code change. Runs an OpenCode agent on WarriorGPT in a git worktree, where it can read the repo, run tests and commit on a `dl/<name>` branch for you to review and merge. |
 | `get_warriorgpt_job_status`, `get_warriorgpt_job_result`, `cancel_warriorgpt_job` | Poll, read and stop jobs. |

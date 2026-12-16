@@ -101,9 +101,9 @@ const result = async (s, job_id) => {
 test('start_opencode_job is listed last, and the tool descriptions route work to it', async () => {
     const s = server();
     const tools = await s.list();
-    assert.deepEqual(tools.map((t) => t.name), ['ask_warriorgpt', 'start_warriorgpt_job', 'get_warriorgpt_job_status',
-        'get_warriorgpt_job_result', 'cancel_warriorgpt_job', 'start_opencode_job']);
-    const oc = tools[5];
+    assert.deepEqual(tools.map((t) => t.name), ['ask_warriorgpt', 'copy_files', 'start_warriorgpt_job',
+        'get_warriorgpt_job_status', 'get_warriorgpt_job_result', 'cancel_warriorgpt_job', 'start_opencode_job']);
+    const oc = tools[6];
     for (const p of ['brief', 'dir', 'mode', 'model', 'name', 'reply', 'timeout_min', 'instructions', 'include_uncommitted']) {
         assert.ok(oc.inputSchema.properties[p], p);
     }
@@ -111,9 +111,9 @@ test('start_opencode_job is listed last, and the tool descriptions route work to
     assert.match(oc.description, /WarriorGPT/);
     assert.match(oc.description, /get_warriorgpt_job_status/);
     assert.match(tools[0].description, /start_opencode_job/);
-    assert.ok(tools[1].inputSchema.properties.opencode_fallback, 'start_warriorgpt_job takes opencode_fallback');
+    assert.ok(tools[2].inputSchema.properties.opencode_fallback, 'start_warriorgpt_job takes opencode_fallback');
     assert.equal(tools[0].inputSchema.properties.opencode_fallback, undefined, 'ask_warriorgpt does not');
-    assert.match(tools[2].description, /OpenCode/);
+    assert.match(tools[3].description, /OpenCode/);
     await s.close();
 });
 

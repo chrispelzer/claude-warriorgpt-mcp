@@ -65,6 +65,11 @@ file, set `output_file`. To create or change several files, list them all in
 nothing is written unless every edit applies. Then check the result with
 `git diff`.
 
+To put an unchanged copy of an existing file in place, such as an upstream
+file you downloaded to a scratch folder, use `copy_files` instead of asking
+the model to retype it: it copies the bytes, so nothing passes through the
+model.
+
 When the task has tests or a type check you can name, pass it as `check`.
 One first attempt goes out, checked in its own copy of the folder, raced from
 the start by a tool-loop lane in its own copy; the first to pass is applied.
@@ -87,7 +92,8 @@ means the check never passed and every file is back as it was. A
 and the result carries the worker's branch under `opencode`: review that diff.
 After a plain call or the CLI, do not retry the same call: start the task
 with `start_opencode_job` (below), which can run the tests and read around
-the code.
+the code. Don't `sleep` in Bash to wait for a job: each poll and each sleep
+costs Claude tokens, so space polls out and do other work in between.
 
 What makes checked jobs pass: write the acceptance tests first and pass
 them as `check`; split a big module into small tasks, each naming its

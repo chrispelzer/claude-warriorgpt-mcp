@@ -4,6 +4,10 @@
 
 `start_warriorgpt_job` takes the same arguments and runs in the background; see [jobs.md](jobs.md).
 
+## `copy_files`
+
+For an unchanged copy of an existing file, such as an upstream file downloaded to a scratch folder, `copy_files` puts it in place byte for byte, without the content passing through Claude or a model. Pass `copies` with 1 to 100 `{from, to}` pairs of absolute local paths, and `overwrite: true` to replace a target that exists. Every copy is checked before any is made: each `from` must exist and be a regular file, and without `overwrite` no `to` may exist yet. Parent folders are created as needed, and the result names each copy with its line count, saying `overwrote` when it replaced a file.
+
 ## Arguments
 
 | Argument | What it does |

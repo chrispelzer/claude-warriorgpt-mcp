@@ -55,6 +55,23 @@ test('initialize and tools/list describe the tool', () => {
     const tool = list.result.tools[0];
     assert.equal(tool.name, 'ask_warriorgpt');
     assert.ok(tool.inputSchema.properties.files);
+    const copyTool = list.result.tools.find((t) => t.name === 'copy_files');
+    assert.ok(copyTool, 'copy_files is listed');
+    assert.deepEqual(Object.keys(copyTool.inputSchema.properties), ['copies', 'overwrite']);
+});
+
+test('copy_files copies a file over MCP and refuses a missing source', () => {
+    const src = join(dir, 'src.txt');
+    const dst = join(dir, 'out', 'nested', 'dst.txt');
+    writeFileSync(src, 'a\nb\n');
+    const [ok] = rpc([{ id: 1, method: 'tools/call', params: { name: 'copy_files', arguments: { copies: [{ from: src, to: dst }] } } }]);
+    assert.equal(ok.result.isError, undefined);
+    assert.match(ok.result.content[0].text, /^copied .*src\.txt -> .*dst\.txt \(2 lines\)$/);
+    assert.equal(readFileSync(dst, 'utf8'), 'a\nb\n');
+    const [bad] = rpc([{ id: 1, method: 'tools/call', params: { name: 'copy_files', arguments: { copies: [{ from: join(dir, 'nope.txt'), to: join(dir, 'x.txt') }] } } }]);
+    assert.equal(bad.result.isError, true);
+    assert.match(bad.result.content[0].text, /no such file/);
+    assert.equal(existsSync(join(dir, 'x.txt')), false);
 });
 
 test('the schema lists loop_lane and the new parallel default', () => {

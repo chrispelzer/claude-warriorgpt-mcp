@@ -24,6 +24,7 @@
     "warriorgpt-delegate.mjs",
     "opencode-jobs.mjs",
     "common.mjs",
+    "copy.mjs",
     "delete-guard.mjs",
     "delegate/",
     "warriorgpt-mode.md"
