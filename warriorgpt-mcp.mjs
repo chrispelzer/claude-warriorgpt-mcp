@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { DEFAULT_MODEL, STATE_DIR } from './common.mjs';
+import { copyFiles } from './copy.mjs';
 import { MODELS, runAsk, UsageError, defaultCwd } from './ask.mjs';
 import { createJobs, track } from './jobs.mjs';
 import { runOpenCode, taskName, fallbackBrief } from './opencode-jobs.mjs';
@@ -39,7 +40,7 @@ const TOOL = {
         'passed as check, and with a big change split into small tasks that each name their files and context_files. ' +
         'A "warning:" line in the result means the problem is probably not the model\'s code (the check tests the ' +
         'real tree instead of the copy, fails the same way whatever the edits, or the thinking budget ran out). ' +
-        'Review the diff: a passing check is not a review.',
+        'Review the diff: a passing check is not a review; pass diff: true to get it in the result.',
     inputSchema: {
         type: 'object',
         properties: {
@@ -90,8 +91,39 @@ const TOOL = {
             think_budget: { type: 'integer', description: 'Edit tasks: once a reply has thought this many tokens with nothing written, it is cut off and the model is asked for the edits with its analysis so far, with the budget doubled on each retry up to 16384 (default 4096; 0 = no budget).' },
             loop_think_budget: { type: 'integer', description: 'The same for tool-loop and verify steps (default 1536).' },
             loop_thinking: { type: 'string', enum: ['auto', 'on', 'off'], description: 'Ask the server to skip thinking in loop steps: auto after a runaway (default), off always, on never.' },
+            diff: { type: 'boolean', description: 'With files or output_file: append a unified diff of the changes (capped at 300 lines) so the result can be reviewed without running git diff (default false). A file identical to a context file is listed with its diff skipped; failure results carry no diff.' },
         },
         required: ['prompt'],
+    },
+};
+
+const COPY_TOOL = {
+    name: 'copy_files',
+    description:
+        'Copy existing local files into place byte-for-byte, such as upstream files downloaded to a scratch folder. ' +
+        'Nothing passes through Claude or a model, so use it instead of having WarriorGPT retype a file verbatim. ' +
+        'Absolute paths only; all copies are checked before any is made, and existing files are kept unless ' +
+        'overwrite is true.',
+    inputSchema: {
+        type: 'object',
+        properties: {
+            copies: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: {
+                        from: { type: 'string', description: 'Absolute path of an existing file to copy.' },
+                        to: { type: 'string', description: 'Absolute path to copy it to; parent folders are created.' },
+                    },
+                    required: ['from', 'to'],
+                },
+                minItems: 1,
+                maxItems: 100,
+                description: 'The copies to make, 1 to 100 of them.',
+            },
+            overwrite: { type: 'boolean', description: 'Replace a target that already exists (default false).' },
+        },
+        required: ['copies'],
     },
 };
 
@@ -367,7 +399,7 @@ async function ask(args, progressToken) {
     }
 }
 
-const TOOL_NAMES = () => [TOOL, ...JOB_TOOLS].map((t) => t.name).join(', ');
+const TOOL_NAMES = () => [TOOL, COPY_TOOL, ...JOB_TOOLS].map((t) => t.name).join(', ');
 
 function send(msg) {
     process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
@@ -385,11 +417,19 @@ async function handle(req) {
         case 'ping':
             return send({ id, result: {} });
         case 'tools/list':
-            return send({ id, result: { tools: [TOOL, ...JOB_TOOLS] } });
+            return send({ id, result: { tools: [TOOL, COPY_TOOL, ...JOB_TOOLS] } });
         case 'tools/call':
             if (params?.name === TOOL.name) {
                 try {
                     return send({ id, result: toolResult(await ask(params.arguments || {}, params?._meta?.progressToken)) });
+                } catch (err) {
+                    return send({ id, result: errorResult(err) });
+                }
+            }
+            if (params?.name === COPY_TOOL.name) {
+                try {
+                    const res = copyFiles(params.arguments || {});
+                    return send({ id, result: { content: [{ type: 'text', text: res.text }] } });
                 } catch (err) {
                     return send({ id, result: errorResult(err) });
                 }

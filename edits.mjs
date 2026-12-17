@@ -220,8 +220,43 @@ export function writeText(path, text, crlf) {
     }
 }
 
+// A written file that came straight from one of the context files: same text, or the same apart from one
+// trailing newline. The byte-size prefilter (at most one byte apart) keeps it cheap. Returns the path or null.
+export function identicalContent(content, contextPaths) {
+    if (content === null || content === undefined) {
+        return null;
+    }
+    const size = Buffer.byteLength(content, 'utf8');
+    for (const cp of contextPaths) {
+        let st;
+        try {
+            st = statSync(cp);
+        } catch {
+            continue;
+        }
+        if (Math.abs(st.size - size) > 1) {
+            continue;
+        }
+        let ref;
+        try {
+            ref = readFileSync(cp, 'utf8');
+        } catch {
+            continue;
+        }
+        if (content === ref) {
+            return cp;
+        }
+        const a = content.endsWith('\n') ? content.slice(0, -1) : content;
+        const b = ref.endsWith('\n') ? ref.slice(0, -1) : ref;
+        if (a === b) {
+            return cp;
+        }
+    }
+    return null;
+}
+
 // Works out every write in memory, without touching a file; throws listing every problem.
-export function planFiles(text, allowed, stats) {
+export function planFiles(text, allowed, stats, context = []) {
     const blocks = parseBlocks(text);
     if (!blocks.length) throw new Error(`Reply had no file blocks (${stats}); nothing written.`);
 
@@ -256,8 +291,10 @@ export function planFiles(text, allowed, stats) {
     const lines = [];
     for (const [path, f] of plan) {
         const fuzzy = f.fuzzy.length ? `; ${f.fuzzy.length} matched loosely: ${[...new Set(f.fuzzy)].join(', ')}` : '';
-        lines.push(f.created ? `created ${path} (${f.content.split('\n').length - 1} lines)`
-            : f.edits ? `edited ${path} (${f.edits} edit${f.edits === 1 ? '' : 's'}${fuzzy})` : `rewrote ${path}`);
+        const note = (ident) => (ident ? ` (identical to ${ident})` : '');
+        lines.push(f.created ? `created ${path} (${f.content.split('\n').length - 1} lines)${note(identicalContent(f.content, context))}`
+            : f.edits ? `edited ${path} (${f.edits} edit${f.edits === 1 ? '' : 's'}${fuzzy})${note(identicalContent(f.content, context))}`
+                : `rewrote ${path}${note(identicalContent(f.content, context))}`);
     }
     const untouched = allowed.filter((a) => !plan.has(a));
     if (untouched.length) lines.push(`unchanged: ${untouched.join(', ')}`);
@@ -270,8 +307,8 @@ export function writePlan(plan, to = (p) => p) {
 }
 
 // Works out every write in memory first, so a bad block leaves all files untouched.
-export function writeFiles(text, allowed, stats) {
-    const { plan, summary } = planFiles(text, allowed, stats);
+export function writeFiles(text, allowed, stats, context = []) {
+    const { plan, summary } = planFiles(text, allowed, stats, context);
     writePlan(plan);
     return summary;
 }

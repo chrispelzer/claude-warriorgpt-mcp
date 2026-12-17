@@ -30,6 +30,8 @@ const HELP = `Usage: warriorgpt-ask (--prompt-file <file> | --prompt <text>) [op
   --keep-failed <dir>    with --check: when it never passes, save the closest state's versions of the --files
                          paths (plus a CLOSEST.md) under <dir> instead of losing them to the restore
   --output-file <path>   write the reply to this one file instead (not with --files)
+  --diff                 with --files or --output-file: append a unified diff of the changes (capped at 300
+                         lines) so the result can be reviewed without running git diff
   --model <id>           WarriorGPT model (default local.qwen3.8-27b or WARRIORGPT_MODEL)
   --system-file <file>   a system prompt
   --max-tokens <n>       max output tokens for the first reply (default 16384)
@@ -85,6 +87,7 @@ async function main() {
                 'check-timeout': { type: 'string' },
                 'keep-failed': { type: 'string' },
                 'output-file': { type: 'string' },
+                diff: { type: 'boolean' },
                 model: { type: 'string' },
                 'system-file': { type: 'string' },
                 'max-tokens': { type: 'string' },
@@ -140,6 +143,7 @@ async function main() {
         check_timeout_s: opts['check-timeout'],
         keep_failed: opts['keep-failed'],
         output_file: opts['output-file'],
+        diff: !!opts.diff,
         model: opts.model,
         system: opts['system-file'] ? read(opts['system-file'], '--system-file') : undefined,
         max_tokens: opts['max-tokens'] ? Number(opts['max-tokens']) : undefined,

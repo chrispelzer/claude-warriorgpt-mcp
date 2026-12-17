@@ -70,6 +70,7 @@ To update, rerun the `npm install -g` command with the new tag. [CHANGELOG.md](C
 | Tool | Use it for |
 |---|---|
 | `ask_warriorgpt` | A quick call: generate a file, edit a few named files, or answer a question about attached files. Blocks until done. |
+| `copy_files` | An unchanged copy of an existing file, such as an upstream file downloaded to a scratch folder, placed in the project byte for byte, without the content passing through Claude or a model. |
 | `start_warriorgpt_job` | The same thing in the background, for anything with a `check` (a test command). Hands the task to OpenCode by itself if the check never passes. |
 | `start_opencode_job` | A real code change. Runs an OpenCode agent on WarriorGPT in a git worktree, where it can read the repo, run tests and commit on a `dl/<name>` branch for you to review and merge. |
 | `get_warriorgpt_job_status`, `get_warriorgpt_job_result`, `cancel_warriorgpt_job` | Poll, read and stop jobs. |
@@ -79,7 +80,7 @@ The big win is `context_files`, `output_file` and `files`: file contents go from
 Details:
 
 - [docs/ask-warriorgpt.md](docs/ask-warriorgpt.md): every argument, how edits are applied, the check and tool loop, `verify`, and the `warriorgpt-ask` CLI
-- [docs/jobs.md](docs/jobs.md): background jobs, job state files, OpenCode jobs and the delete guard
+- [docs/jobs.md](docs/jobs.md): background jobs, job state files, waiting for jobs with `warriorgpt-wait`, OpenCode jobs and the delete guard
 - [docs/retries.md](docs/retries.md): retries and the shared request limit
 - [docs/benchmark.md](docs/benchmark.md): the check loop vs. OpenCode on six tasks
 - [docs/opencode-subagent.md](docs/opencode-subagent.md): installing OpenCode and running `warriorgpt-delegate` yourself

@@ -55,6 +55,23 @@ test('initialize and tools/list describe the tool', () => {
     const tool = list.result.tools[0];
     assert.equal(tool.name, 'ask_warriorgpt');
     assert.ok(tool.inputSchema.properties.files);
+    const copyTool = list.result.tools.find((t) => t.name === 'copy_files');
+    assert.ok(copyTool, 'copy_files is listed');
+    assert.deepEqual(Object.keys(copyTool.inputSchema.properties), ['copies', 'overwrite']);
+});
+
+test('copy_files copies a file over MCP and refuses a missing source', () => {
+    const src = join(dir, 'src.txt');
+    const dst = join(dir, 'out', 'nested', 'dst.txt');
+    writeFileSync(src, 'a\nb\n');
+    const [ok] = rpc([{ id: 1, method: 'tools/call', params: { name: 'copy_files', arguments: { copies: [{ from: src, to: dst }] } } }]);
+    assert.equal(ok.result.isError, undefined);
+    assert.match(ok.result.content[0].text, /^copied .*src\.txt -> .*dst\.txt \(2 lines\)$/);
+    assert.equal(readFileSync(dst, 'utf8'), 'a\nb\n');
+    const [bad] = rpc([{ id: 1, method: 'tools/call', params: { name: 'copy_files', arguments: { copies: [{ from: join(dir, 'nope.txt'), to: join(dir, 'x.txt') }] } } }]);
+    assert.equal(bad.result.isError, true);
+    assert.match(bad.result.content[0].text, /no such file/);
+    assert.equal(existsSync(join(dir, 'x.txt')), false);
 });
 
 test('the schema lists loop_lane and the new parallel default', () => {
@@ -63,6 +80,8 @@ test('the schema lists loop_lane and the new parallel default', () => {
     assert.equal(props.loop_lane.type, 'boolean');
     assert.match(props.loop_lane.description, /default true/);
     assert.match(props.parallel.description, /default 1/);
+    assert.equal(props.diff.type, 'boolean');
+    assert.match(props.diff.description, /default false/);
 });
 
 test('plain call returns the reply and logs usage', () => {
@@ -231,6 +250,73 @@ test('files and output_file together are rejected', () => {
     assert.match(text, /not both/);
 });
 
+test('files: a created file identical to a context file is noted in the summary', () => {
+    const target = join(dir, 'sub', 'colors.scss');
+    const ctx = join(dir, 'base', 'colors.scss');
+    mkdirSync(join(dir, 'base'), { recursive: true });
+    writeFileSync(ctx, '$red: #f00;\n');
+    const { text, isError } = call({ prompt: 'x', files: [target], context_files: [ctx] },
+        { reply: block(target, '$red: #f00;') });
+    assert.equal(isError, false, text);
+    assert.ok(text.includes(`created ${target} (1 lines) (identical to ${ctx})`), text);
+});
+
+test('files: no identical note when the written content differs from the context file', () => {
+    const target = join(dir, 'one.txt');
+    const ctx = join(dir, 'ctx.txt');
+    writeFileSync(ctx, 'alpha\n');
+    const { text, isError } = call({ prompt: 'x', files: [target], context_files: [ctx] },
+        { reply: block(target, 'beta') });
+    assert.equal(isError, false, text);
+    assert.doesNotMatch(text, /identical to/);
+});
+
+test('files: diff appends a unified diff when asked for, and not by default', () => {
+    const one = join(dir, 'one.txt');
+    writeFileSync(one, 'start\nkeep\n');
+    const { text: plain } = call({ prompt: 'x', files: [one] }, { reply: block(one, edit('start', 'good')) });
+    assert.doesNotMatch(plain, /@@/, 'no diff by default');
+    writeFileSync(one, 'start\nkeep\n');
+    const { text, isError } = call({ prompt: 'x', files: [one], diff: true }, { reply: block(one, edit('start', 'good')) });
+    assert.equal(isError, false, text);
+    assert.ok(text.includes(`--- ${one}\n+++ ${one}`), text);
+    assert.ok(text.endsWith(`@@ -1,2 +1,2 @@\n-start\n+good\n keep`), text);
+});
+
+test('files: an identical file is listed in the diff with its body skipped', () => {
+    const target = join(dir, 'copy.txt');
+    const ctx = join(dir, 'src.txt');
+    writeFileSync(ctx, 'alpha\nbeta\n');
+    const { text, isError } = call({ prompt: 'x', files: [target], context_files: [ctx], diff: true },
+        { reply: block(target, 'alpha\nbeta') });
+    assert.equal(isError, false, text);
+    assert.ok(text.includes(`created ${target} (2 lines) (identical to ${ctx})`), text);
+    assert.ok(text.includes(`--- ${target}\n+++ ${target}\n(identical to ${ctx}, diff skipped)`), text);
+});
+
+test('files: the diff is capped at 300 lines and says to run git diff for the rest', () => {
+    const big = join(dir, 'big.txt');
+    const { text, isError } = call({ prompt: 'x', files: [big], diff: true },
+        { reply: block(big, Array.from({ length: 400 }, (_, i) => `line ${i}`).join('\n')) });
+    assert.equal(isError, false, text);
+    assert.match(text, /\.\.\. diff cut at 300 lines; run git diff for the rest$/);
+    const diffPart = text.slice(text.indexOf('--- '));
+    assert.equal(diffPart.split('\n').length, 301, '300 diff lines plus the cut message');
+});
+
+test('output_file: the identical note and the diff work too', () => {
+    const out = join(dir, 'out.txt');
+    const ctx = join(dir, 'src.txt');
+    writeFileSync(out, 'old\n');
+    writeFileSync(ctx, 'fresh\n');
+    const { text, isError } = call({ prompt: 'x', output_file: out, context_files: [ctx], diff: true },
+        { reply: 'fresh' });
+    assert.equal(isError, false, text);
+    assert.match(text, /^Wrote 1 lines to /);
+    assert.ok(text.includes(` (identical to ${ctx}).`), text);
+    assert.ok(text.includes(`--- ${out}\n+++ ${out}\n(identical to ${ctx}, diff skipped)`), text);
+});
+
 test('a missing API key is reported without calling the API', () => {
     const { text, isError } = call({ prompt: 'x' }, { mock: false, env: { WARRIORGPT_API_KEY: '', USER: 'nobody-test' } });
     assert.equal(isError, true);
@@ -256,6 +342,40 @@ test('check: passes on the first attempt and reports the line counts', () => {
     assert.match(text, /\+1 -1 lines across 1 file/);
     assert.equal(readFileSync(one, 'utf8'), 'good\nkeep\n');
     assert.equal(requests().length, 1);
+});
+
+test('check: diff is appended to a passing result, and the per-file line carries the note', () => {
+    const one = join(dir, 'one.txt');
+    const ctx = join(dir, 'ctx.txt');
+    writeFileSync(one, 'start\n');
+    writeFileSync(ctx, 'good\n');
+    const { text, isError } = call({ prompt: 'x', files: [one], context_files: [ctx], check: goodCheck(), loop_lane: false, diff: true },
+        { replies: [block(one, edit('start', 'good'))] });
+    assert.equal(isError, false, text);
+    assert.match(text, /^check passed on parallel attempt 1 of 1/);
+    assert.ok(text.includes(`edited ${one} (1 edit) (identical to ${ctx})`), text);
+    assert.ok(text.includes(`--- ${one}\n+++ ${one}\n(identical to ${ctx}, diff skipped)`), text);
+});
+
+test('check: a passing result ends with the unified diff of the changes', () => {
+    const one = join(dir, 'one.txt');
+    writeFileSync(one, 'start\nkeep\n');
+    const { text, isError } = call({ prompt: 'x', files: [one], check: goodCheck(), loop_lane: false, diff: true },
+        { replies: [block(one, edit('start', 'good'))] });
+    assert.equal(isError, false, text);
+    assert.ok(text.endsWith(`@@ -1,2 +1,2 @@\n-start\n+good\n keep`), text);
+});
+
+test('check: a result that never passes carries no diff even with diff on', () => {
+    const one = join(dir, 'one.txt');
+    writeFileSync(one, 'start\n');
+    writeFileSync(join(dir, 'bad.mjs'), "console.log('nope'); process.exit(1);\n");
+    const { text, isError } = call({ prompt: 'x', files: [one], check: `"${process.execPath}" bad.mjs`,
+        loop: false, max_attempts: 1, diff: true },
+        { replies: [block(one, edit('start', 'good'))] });
+    assert.equal(isError, true, text);
+    assert.doesNotMatch(text, /@@/);
+    assert.doesNotMatch(text, /diff cut at/);
 });
 
 test('check: a failing attempt is retried against the current files with the output', () => {

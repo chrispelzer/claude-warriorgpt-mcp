@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { parseBlocks, findMatch, replaceOnce, applyEdits, writeText, missHint } from '../edits.mjs';
+import { dirname, join } from 'node:path';
+import { parseBlocks, findMatch, replaceOnce, applyEdits, writeText, missHint, identicalContent, planFiles } from '../edits.mjs';
+import { diffText } from '../diff.mjs';
 
 const edit = (search, replace) => `<<<<<<< SEARCH\n${search}\n=======\n${replace}\n>>>>>>> REPLACE`;
 
@@ -117,4 +118,93 @@ test('missHint: an edit that already applied, or the closest lines with their nu
     assert.match(res.error, /^search text not found/);
     assert.match(res.hint, /^The closest lines in the file:\n1: function f\(\) \{/);
     assert.match(applyEdits(content, edit('function f() {\n  return total * 2;', 'z')).errors[0], /^edit 1: search text not found.*\nThe closest lines in the file:/);
+});
+
+test('identicalContent: exact text or one trailing newline apart, first match wins', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'warriorgpt-ident-'));
+    try {
+        const same = join(dir, 'same.txt');
+        const other = join(dir, 'other.txt');
+        writeFileSync(same, 'alpha\nbeta\n');
+        writeFileSync(other, 'gamma\n');
+        assert.equal(identicalContent('alpha\nbeta\n', [same]), same, 'exact match');
+        assert.equal(identicalContent('alpha\nbeta', [same]), same, 'one trailing newline is ignored');
+        assert.equal(identicalContent('alpha\nbeta\n', [other, same]), same, 'the first matching context path wins');
+        assert.equal(identicalContent('alpha\nBETA\n', [same, other]), null, 'different content is not identical');
+        assert.equal(identicalContent(null, [same]), null);
+        assert.equal(identicalContent('alpha\nbeta\n', [join(dir, 'missing.txt')]), null, 'a missing context file is skipped');
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('planFiles: a written file identical to a context file is noted on its summary line', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'warriorgpt-plan-'));
+    try {
+        const target = join(dir, 'colors.scss');
+        const ctx = join(dir, 'base', 'colors.scss');
+        mkdirSync(dirname(ctx), { recursive: true });
+        writeFileSync(ctx, '$red: #f00;\n');
+        const { summary } = planFiles(`=== FILE: ${target} ===\n$red: #f00;\n=== END FILE ===`, [target], '', [ctx]);
+        assert.ok(summary.includes(`created ${target} (1 lines) (identical to ${ctx})`), summary);
+        const { summary: differs } = planFiles(`=== FILE: ${target} ===\n$red: #0f0;\n=== END FILE ===`, [target], '', [ctx]);
+        assert.doesNotMatch(differs, /identical to/, 'no note when the content differs');
+        const { summary: noContext } = planFiles(`=== FILE: ${target} ===\n$red: #f00;\n=== END FILE ===`, [target], '');
+        assert.doesNotMatch(noContext, /identical to/, 'no note without a context list');
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('diffText: new files diff against empty, edits keep their context lines', () => {
+    const d = diffText([
+        { path: '/x/new.txt', created: true, before: null, after: 'a\nb\nc\n' },
+        { path: '/x/one.txt', created: false, before: 'x\ny\nz\n', after: 'x\nY\nz\n' },
+    ]);
+    assert.equal(d, [
+        '--- /dev/null',
+        '+++ /x/new.txt',
+        '@@ -0,0 +1,3 @@',
+        '+a',
+        '+b',
+        '+c',
+        '--- /x/one.txt',
+        '+++ /x/one.txt',
+        '@@ -1,3 +1,3 @@',
+        ' x',
+        '-y',
+        '+Y',
+        ' z',
+    ].join('\n'));
+});
+
+test('diffText: nothing changed means no diff', () => {
+    assert.equal(diffText([]), '');
+    assert.equal(diffText([{ path: '/x/a.txt', created: false, before: 'a\n', after: 'a\n' }]), '');
+});
+
+test('diffText: distant changes become separate hunks', () => {
+    const before = Array.from({ length: 20 }, (_, i) => `l${i}`).join('\n') + '\n';
+    const afterLines = before.trimEnd().split('\n');
+    afterLines[2] = 'L2';
+    afterLines[17] = 'L17';
+    const d = diffText([{ path: '/x/m.txt', created: false, before, after: afterLines.join('\n') + '\n' }]);
+    const headers = d.split('\n').filter((l) => l.startsWith('@@'));
+    assert.equal(headers.length, 2, d);
+    assert.match(d, /-l2\n\+L2/);
+    assert.match(d, /-l17\n\+L17/);
+});
+
+test('diffText: stops at maxLines and says to run git diff for the rest', () => {
+    const many = Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n') + '\n';
+    const d = diffText([{ path: '/x/big.txt', created: true, before: null, after: many }], { maxLines: 10 });
+    const lines = d.split('\n');
+    assert.equal(lines.length, 11, '10 diff lines plus the cut message');
+    assert.deepEqual(lines.slice(0, 3), ['--- /dev/null', '+++ /x/big.txt', '@@ -0,0 +1,50 @@']);
+    assert.equal(lines.at(-1), '... diff cut at 10 lines; run git diff for the rest');
+});
+
+test('diffText: an identical file is listed with its diff skipped', () => {
+    const d = diffText([{ path: '/x/same.txt', created: true, before: null, after: 'a\n', identical: '/ctx/same.txt' }]);
+    assert.equal(d, '--- /x/same.txt\n+++ /x/same.txt\n(identical to /ctx/same.txt, diff skipped)');
 });

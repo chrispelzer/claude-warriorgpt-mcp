@@ -6,7 +6,8 @@
   "bin": {
     "warriorgpt-mcp": "warriorgpt-mcp.mjs",
     "warriorgpt-ask": "warriorgpt-ask.mjs",
-    "warriorgpt-delegate": "warriorgpt-delegate.mjs"
+    "warriorgpt-delegate": "warriorgpt-delegate.mjs",
+    "warriorgpt-wait": "warriorgpt-wait.mjs"
   },
   "scripts": {
     "test": "node --import ./test/setup.mjs --test"
@@ -15,6 +16,7 @@
     "warriorgpt-mcp.mjs",
     "ask.mjs",
     "edits.mjs",
+    "diff.mjs",
     "loop.mjs",
     "workspace.mjs",
     "jobs.mjs",
@@ -22,8 +24,10 @@
     "retry.mjs",
     "warriorgpt-ask.mjs",
     "warriorgpt-delegate.mjs",
+    "warriorgpt-wait.mjs",
     "opencode-jobs.mjs",
     "common.mjs",
+    "copy.mjs",
     "delete-guard.mjs",
     "delegate/",
     "warriorgpt-mode.md"

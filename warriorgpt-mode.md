@@ -62,8 +62,13 @@ Make it the default for tasks that pass the test above where you can name
 every file involved. Attach read-only inputs with `context_files`. For one new
 file, set `output_file`. To create or change several files, list them all in
 `files`: existing ones are attached, the model sends search/replace edits, and
-nothing is written unless every edit applies. Then check the result with
-`git diff`.
+nothing is written unless every edit applies. Pass `diff: true` to get the
+diff in the result, so you can review it without running `git diff`.
+
+To put an unchanged copy of an existing file in place, such as an upstream
+file you downloaded to a scratch folder, use `copy_files` instead of asking
+the model to retype it: it copies the bytes, so nothing passes through the
+model.
 
 When the task has tests or a type check you can name, pass it as `check`.
 One first attempt goes out, checked in its own copy of the folder, raced from
@@ -87,7 +92,9 @@ means the check never passed and every file is back as it was. A
 and the result carries the worker's branch under `opencode`: review that diff.
 After a plain call or the CLI, do not retry the same call: start the task
 with `start_opencode_job` (below), which can run the tests and read around
-the code.
+the code. To wait for a job, run `warriorgpt-wait <job_id>` through Bash
+with `run_in_background` and keep working: it exits when the job ends, so
+you get one notification instead of polling. Don't `sleep` in Bash to wait.
 
 What makes checked jobs pass: write the acceptance tests first and pass
 them as `check`; split a big module into small tasks, each naming its
@@ -118,7 +125,8 @@ when the task
 
 Write the brief so it stands alone: the goal, the spec (exact values,
 messages, edge cases), the files in scope, what not to change, and the check
-to run before it commits. Poll `get_warriorgpt_job_status` about every 60 s.
+to run before it commits. Wait for it with `warriorgpt-wait <job_id>` in
+the background (or poll `get_warriorgpt_job_status` about every 60 s).
 When it is done, read `get_warriorgpt_job_result`, review the diff it names,
 and merge it yourself (with `git cherry-pick` as the result says, when it
 started from a snapshot of uncommitted work). Size tasks to the model:
