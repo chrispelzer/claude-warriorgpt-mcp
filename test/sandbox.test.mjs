@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, realpathSync, symlinkSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runNodeArgs, PERMISSION_FLAG } from '../ask.mjs';
+import { runNodeArgs, PERMISSION_FLAG } from '../lib/ask.mjs';
 
 function snippet(cwd, code, readOnly) {
     const r = spawnSync(process.execPath, runNodeArgs(cwd, readOnly), { cwd, input: code, encoding: 'utf8' });

@@ -5,8 +5,8 @@
 
 import { parseArgs } from 'node:util';
 import { readFileSync } from 'node:fs';
-import { ApiError, UsageError, runAsk } from './ask.mjs';
-import { setMaxConcurrency } from './limit.mjs';
+import { ApiError, UsageError, runAsk } from '../lib/ask.mjs';
+import { setMaxConcurrency } from '../lib/limit.mjs';
 
 const HELP = `Usage: warriorgpt-ask (--prompt-file <file> | --prompt <text>) [options]
 

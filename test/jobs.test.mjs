@@ -7,11 +7,11 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync, readdi
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createJobs, track, workerOf, STATE_SWEEP_MS } from '../jobs.mjs';
-import { CancelledError } from '../ask.mjs';
+import { createJobs, track, workerOf, STATE_SWEEP_MS } from '../lib/jobs.mjs';
+import { CancelledError } from '../lib/ask.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const SERVER = resolve(here, '../warriorgpt-mcp.mjs');
+const SERVER = resolve(here, '../bin/warriorgpt-mcp.mjs');
 const MOCK = pathToFileURL(join(here, 'mock-fetch.mjs')).href;
 
 let dir;

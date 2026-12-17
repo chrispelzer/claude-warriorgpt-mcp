@@ -4,7 +4,7 @@
 // docker bind mount without MSYS_NO_PATHCONV=1. OpenCode hands the error message to the model, which can retry the
 // allowed form. Each refusal is one JSON line in <state dir>/guard.jsonl.
 
-import { guardToolCall } from '../../../delete-guard.mjs';
+import { guardToolCall } from '../../../lib/delete-guard.mjs';
 
 export default {
     id: 'warriorgpt-delete-guard',

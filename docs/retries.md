@@ -40,7 +40,7 @@ A request fails at once when:
 
 For 502 `upstream_unreachable`: a reset that a network filter triggers on the request's content fails the same way every time. When these retries run out, the error adds: "the same request was reset every time; if the prompt or files contain text a network filter may block (e.g. a PHP shell_exec call), that is the likely cause".
 
-The hint names the function without its parenthesis on purpose: the call form itself trips such a filter, so these docs and `retry.mjs` couldn't be sent to the model when they quoted it. Other 502s and 503s keep the normal cap.
+The hint names the function without its parenthesis on purpose: the call form itself trips such a filter, so these docs and `lib/retry.mjs` couldn't be sent to the model when they quoted it. Other 502s and 503s keep the normal cap.
 
 A server's `x-should-retry` header, `true` or `false`, overrides all of this.
 

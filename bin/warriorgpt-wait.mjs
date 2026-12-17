@@ -8,7 +8,7 @@ import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { STATE_DIR } from './common.mjs';
+import { STATE_DIR } from '../lib/common.mjs';
 
 const HELP = `Usage: warriorgpt-wait [--timeout <minutes>] [--interval <seconds>] <job_id>...
 

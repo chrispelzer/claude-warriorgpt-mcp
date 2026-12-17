@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
-import { makeCopy, copyEnv, probeCopy, pythonModules, pythonFor, normalizeOutput, sameFailure } from '../workspace.mjs';
+import { makeCopy, copyEnv, probeCopy, pythonModules, pythonFor, normalizeOutput, sameFailure } from '../lib/workspace.mjs';
 
 const PY = pythonFor('');
 // Windows may have only the Store stub for python, which runs but is not Python.

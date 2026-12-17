@@ -6,10 +6,10 @@ import { mkdtempSync, writeFileSync, mkdirSync, symlinkSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { waitForJobs } from '../warriorgpt-wait.mjs';
+import { waitForJobs } from '../bin/warriorgpt-wait.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const WAIT = resolve(here, '../warriorgpt-wait.mjs');
+const WAIT = resolve(here, '../bin/warriorgpt-wait.mjs');
 
 let dir;
 beforeEach(() => {

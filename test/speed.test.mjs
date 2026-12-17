@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const SERVER = resolve(here, '../warriorgpt-mcp.mjs');
+const SERVER = resolve(here, '../bin/warriorgpt-mcp.mjs');
 const MOCK = pathToFileURL(join(here, 'mock-fetch.mjs')).href;
 
 let dir;

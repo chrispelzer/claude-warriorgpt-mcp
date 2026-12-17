@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { parseBlocks, findMatch, replaceOnce, applyEdits, writeText, missHint, identicalContent, planFiles } from '../edits.mjs';
-import { diffText } from '../diff.mjs';
+import { parseBlocks, findMatch, replaceOnce, applyEdits, writeText, missHint, identicalContent, planFiles } from '../lib/edits.mjs';
+import { diffText } from '../lib/diff.mjs';
 
 const edit = (search, replace) => `<<<<<<< SEARCH\n${search}\n=======\n${replace}\n>>>>>>> REPLACE`;
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, symlinkSync, lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
-import { defaultCwd, checkProgram, programFound, cannotRun } from '../ask.mjs';
+import { defaultCwd, checkProgram, programFound, cannotRun } from '../lib/ask.mjs';
 
 function project() {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'warriorgpt-cwd-test-')));

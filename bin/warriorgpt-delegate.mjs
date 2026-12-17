@@ -12,9 +12,9 @@ import { join, dirname, basename, relative, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { API_BASE, DEFAULT_MODEL, STATE_DIR, SESSION, apiKey, missingKeyMessage } from './common.mjs';
+import { API_BASE, DEFAULT_MODEL, STATE_DIR, SESSION, apiKey, missingKeyMessage } from '../lib/common.mjs';
 
-const DELEGATE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'delegate');
+const DELEGATE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'delegate');
 const EXCLUDED = new Set(['node_modules', '.git', 'vendor', '.claude', '.pnpm-store', '__pycache__']);
 
 // The WarriorGPT models the package knows; an id not listed here still gets a provider entry when it is passed.

@@ -8,11 +8,11 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, symlinkSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { runLoop, FIX_SYSTEM, VERIFY_SYSTEM, SELF_CHECK_PROMPT, headTail } from '../loop.mjs';
+import { runLoop, FIX_SYSTEM, VERIFY_SYSTEM, SELF_CHECK_PROMPT, headTail } from '../lib/loop.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const SERVER = resolve(here, '../warriorgpt-mcp.mjs');
-const CLI = resolve(here, '../warriorgpt-ask.mjs');
+const SERVER = resolve(here, '../bin/warriorgpt-mcp.mjs');
+const CLI = resolve(here, '../bin/warriorgpt-ask.mjs');
 const MOCK = pathToFileURL(join(here, 'mock-fetch.mjs')).href;
 
 let dir;

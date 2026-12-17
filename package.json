@@ -4,31 +4,17 @@
   "description": "MCP server that gives Claude Code ask_warriorgpt and start_opencode_job tools backed by Wayne State's WarriorGPT API",
   "type": "module",
   "bin": {
-    "warriorgpt-mcp": "warriorgpt-mcp.mjs",
-    "warriorgpt-ask": "warriorgpt-ask.mjs",
-    "warriorgpt-delegate": "warriorgpt-delegate.mjs",
-    "warriorgpt-wait": "warriorgpt-wait.mjs"
+    "warriorgpt-mcp": "bin/warriorgpt-mcp.mjs",
+    "warriorgpt-ask": "bin/warriorgpt-ask.mjs",
+    "warriorgpt-delegate": "bin/warriorgpt-delegate.mjs",
+    "warriorgpt-wait": "bin/warriorgpt-wait.mjs"
   },
   "scripts": {
     "test": "node --import ./test/setup.mjs --test"
   },
   "files": [
-    "warriorgpt-mcp.mjs",
-    "ask.mjs",
-    "edits.mjs",
-    "diff.mjs",
-    "loop.mjs",
-    "workspace.mjs",
-    "jobs.mjs",
-    "limit.mjs",
-    "retry.mjs",
-    "warriorgpt-ask.mjs",
-    "warriorgpt-delegate.mjs",
-    "warriorgpt-wait.mjs",
-    "opencode-jobs.mjs",
-    "common.mjs",
-    "copy.mjs",
-    "delete-guard.mjs",
+    "bin/",
+    "lib/",
     "delegate/",
     "warriorgpt-mode.md"
   ],
