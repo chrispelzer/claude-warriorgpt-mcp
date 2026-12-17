@@ -124,7 +124,7 @@ When a `start_warriorgpt_job` with a check never passes, every file is restored.
 
 ### The delete guard
 
-Every worker runs with a small OpenCode plugin, [`delegate/opencode/plugins/delete-guard.js`](../delegate/opencode/plugins/delete-guard.js). It reads each shell command before it runs. [`delete-guard.mjs`](../delete-guard.mjs) holds the rules. It refuses:
+Every worker runs with a small OpenCode plugin, [`delegate/opencode/plugins/delete-guard.js`](../delegate/opencode/plugins/delete-guard.js). It reads each shell command before it runs. [`lib/delete-guard.mjs`](../lib/delete-guard.mjs) holds the rules. It refuses:
 
 - a recursive delete whose target is outside the worker's worktree (or its run folder), or is the worktree root itself: `rm -r`/`-rf`/`--recursive`, `find ... -delete` and `find ... -exec rm`, `rd /s` and `rmdir /s`, `Remove-Item -Recurse` and its aliases, `rimraf`, `git clean` run outside the worktree, and `shutil.rmtree`, `fs.rmSync(..., { recursive: true })` or `rimraf` in `node -e` and `python -c` code. It follows `cd`, `bash -c`, `powershell -Command`, `cmd /c` and `$(...)`.
 - any of those whose target is a drive or is named like one (`C:`, `C:\`, `/c`, `/`, `C:*`, a name holding U+F03A, the character Git Bash stores for `:`), or that would walk into a folder named like one.

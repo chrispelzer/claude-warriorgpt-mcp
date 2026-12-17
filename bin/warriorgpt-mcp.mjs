@@ -7,15 +7,15 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { DEFAULT_MODEL, STATE_DIR } from './common.mjs';
-import { copyFiles } from './copy.mjs';
-import { MODELS, runAsk, UsageError, defaultCwd } from './ask.mjs';
-import { createJobs, track } from './jobs.mjs';
-import { runOpenCode, taskName, fallbackBrief } from './opencode-jobs.mjs';
-import { setMaxConcurrency } from './limit.mjs';
+import { DEFAULT_MODEL, STATE_DIR } from '../lib/common.mjs';
+import { copyFiles } from '../lib/copy.mjs';
+import { MODELS, runAsk, UsageError, defaultCwd } from '../lib/ask.mjs';
+import { createJobs, track } from '../lib/jobs.mjs';
+import { runOpenCode, taskName, fallbackBrief } from '../lib/opencode-jobs.mjs';
+import { setMaxConcurrency } from '../lib/limit.mjs';
 
 // The version clients see in initialize, kept in one place: package.json.
-const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 const TOOL = {
     name: 'ask_warriorgpt',

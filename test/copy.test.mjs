@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { copyFiles } from '../copy.mjs';
+import { copyFiles } from '../lib/copy.mjs';
 
 let dir;
 beforeEach(() => {

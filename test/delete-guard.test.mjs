@@ -9,11 +9,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { decide, guardToolCall, driveLike } from '../delete-guard.mjs';
+import { decide, guardToolCall, driveLike } from '../lib/delete-guard.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const PLUGIN = resolve(here, '../delegate/opencode/plugins/delete-guard.js');
-const RUNNER = resolve(here, '../warriorgpt-delegate.mjs');
+const RUNNER = resolve(here, '../bin/warriorgpt-delegate.mjs');
 const MOCK = pathToFileURL(join(here, 'mock-fetch.mjs')).href;
 const FAKE = join(here, 'fake-opencode.mjs');
 const GIT_ENV = { GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.com',

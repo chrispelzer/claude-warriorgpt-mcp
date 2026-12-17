@@ -6,11 +6,11 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, readdirSync, symli
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FIX_SYSTEM, SELF_CHECK_PROMPT } from '../loop.mjs';
-import { failCount } from '../ask.mjs';
+import { FIX_SYSTEM, SELF_CHECK_PROMPT } from '../lib/loop.mjs';
+import { failCount } from '../lib/ask.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const SERVER = resolve(here, '../warriorgpt-mcp.mjs');
+const SERVER = resolve(here, '../bin/warriorgpt-mcp.mjs');
 const MOCK = pathToFileURL(join(here, 'mock-fetch.mjs')).href;
 
 let dir;
@@ -181,7 +181,7 @@ test('failCount reads node:test and mocha summaries', () => {
 });
 
 test('splitCommand: plain node checks are spawned directly; anything shell-like goes to the shell', async () => {
-    const { splitCommand } = await import('../ask.mjs');
+    const { splitCommand } = await import('../lib/ask.mjs');
     const exe = '/usr/bin/node';
     assert.deepEqual(splitCommand('node --test "test/*.test.mjs"', 'linux', exe), [exe, '--test', 'test/*.test.mjs']);
     assert.deepEqual(splitCommand('  node   check.mjs  ', 'linux', exe), [exe, 'check.mjs']);

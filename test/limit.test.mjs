@@ -6,12 +6,12 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, readdirSync, utime
 import { tmpdir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createLimiter, STALE_MS } from '../limit.mjs';
+import { createLimiter, STALE_MS } from '../lib/limit.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const SERVER = resolve(here, '../warriorgpt-mcp.mjs');
+const SERVER = resolve(here, '../bin/warriorgpt-mcp.mjs');
 const MOCK = pathToFileURL(join(here, 'mock-fetch.mjs')).href;
-const LIMIT = pathToFileURL(resolve(here, '../limit.mjs')).href;
+const LIMIT = pathToFileURL(resolve(here, '../lib/limit.mjs')).href;
 
 let dir;
 beforeEach(() => {

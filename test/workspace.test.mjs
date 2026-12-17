@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, lstatSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeCopy, copyFiles, inside, CantCopyError, TooBigError } from '../workspace.mjs';
+import { makeCopy, copyFiles, inside, CantCopyError, TooBigError } from '../lib/workspace.mjs';
 
 test('a file deleted between the survey and the copy is left out, not an error', async () => {
     const root = tree();
