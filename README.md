@@ -80,7 +80,7 @@ The big win is `context_files`, `output_file` and `files`: file contents go from
 Details:
 
 - [docs/ask-warriorgpt.md](docs/ask-warriorgpt.md): every argument, how edits are applied, the check and tool loop, `verify`, and the `warriorgpt-ask` CLI
-- [docs/jobs.md](docs/jobs.md): background jobs, job state files, OpenCode jobs and the delete guard
+- [docs/jobs.md](docs/jobs.md): background jobs, job state files, waiting for jobs with `warriorgpt-wait`, OpenCode jobs and the delete guard
 - [docs/retries.md](docs/retries.md): retries and the shared request limit
 - [docs/benchmark.md](docs/benchmark.md): the check loop vs. OpenCode on six tasks
 - [docs/opencode-subagent.md](docs/opencode-subagent.md): installing OpenCode and running `warriorgpt-delegate` yourself

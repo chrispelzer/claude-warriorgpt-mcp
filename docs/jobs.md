@@ -69,6 +69,14 @@ It is written when the job is queued, when it starts, when it names its OpenCode
 
 A file never holds the prompt, the brief, file contents or the log. A reader should treat a job whose `server_pid` is gone on `host` as ended. Set `WARRIORGPT_JOBS_DIR` to another folder, or to `off` for none.
 
+## Waiting without polling
+
+Polling `get_warriorgpt_job_status` costs a tool call per poll. Instead, run `warriorgpt-wait <job_id>` in the background (Claude Code: Bash with `run_in_background`) and keep working: it reads the state files, prints one line per job as it settles, and exits when the job ends, so you get one notification. It gives up when the job's server process is gone or after `--timeout` (default 60 min), so it never holds a shell.
+
+```sh
+warriorgpt-wait <job_id>
+```
+
 ## Progress and the CLI
 
 A `tools/call` that carries `_meta.progressToken` gets `notifications/progress` messages while `ask_warriorgpt` runs. It gets one for each reply, tool-loop step or retry. The message is short, like `1 one-shot reply, fix step 4 of 30`. Clients that reset their tool timeout on progress can then wait out a checked call. Unknown tool names, both MCP tools and the tool loop's tools, are answered with the list of real ones.
