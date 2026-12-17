@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.0 (2026-12-16)
+
 ### Added
 
 - `warriorgpt-wait`: wait for WarriorGPT jobs without polling. It reads the job state files and exits when the named jobs end, printing one line per job as it settles (`<id> <name or kind>: <state>`, plus ` (exit N)` and the error when set); exit 0 when every job is done, 1 when any failed, was cancelled, is missing or is orphaned (its server process is gone on this host), 2 when `--timeout` (default 60 min) passes. Run it in the background (Bash with `run_in_background`) and you get one notification instead of a poll per minute; it gives up when the server process is gone, so it never holds a shell. `WARRIORGPT_JOBS_DIR=off` refuses with exit 64.
